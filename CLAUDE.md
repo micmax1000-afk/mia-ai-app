@@ -19,6 +19,7 @@ Lingua: **italiano** (interfaccia, messaggi di errore, commit, README, risposte 
 | `js/app.js` | stato, impostazioni, chat, **ciclo agente** (`runAssistant` → `P.chat(..., {full:true})` → `executeToolCalls` → …), «disegna…», importa/esporta chat, voce |
 | `js/providers.js` | provider (Gemini + API compatibili OpenAI), streaming, chiamate a funzioni, elenco modelli |
 | `js/tools.js` | **gli strumenti dell'agente** (`def('nome', {...})`): GitHub, file, ricerca web, immagini, note, piano; registrazione dinamica degli strumenti MCP |
+| `js/tools-core.js` | definizioni strumenti base (GitHub, `read_webpage`, note, ricerca chat, Memoria) e registro `TOOLS`/`def`: estratto da `tools.js` |
 | `js/tools-preview.js` | anteprima delle modifiche (differenze, prova del codice), mappa del progetto, annulla: estratto da `tools.js`, restituisce le funzioni dell’API `MiaTools` |
 | `js/tools-edit.js` | modifica precisa (`github_compare`, `github_delete_lines`, `github_outline`, `github_edit_structure`, `github_edit_file`) e struttura con acorn: estratto da `tools.js`, restituisce `parseStruct`/`topStatements` |
 | `js/tools-github.js` | GitHub avanzato (`github_search_code`, `github_pull_requests`, `github_actions`) e controlli sul commit di testa di una PR: estratto da `tools.js` |
