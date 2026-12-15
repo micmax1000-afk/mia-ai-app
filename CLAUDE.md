@@ -19,6 +19,7 @@ Lingua: **italiano** (interfaccia, messaggi di errore, commit, README, risposte 
 | `js/app.js` | stato, impostazioni, chat, **ciclo agente** (`runAssistant` → `P.chat(..., {full:true})` → `executeToolCalls` → …), «disegna…», importa/esporta chat, voce |
 | `js/providers.js` | provider (Gemini + API compatibili OpenAI), streaming, chiamate a funzioni, elenco modelli |
 | `js/tools.js` | **gli strumenti dell'agente** (`def('nome', {...})`): GitHub, file, ricerca web, immagini, note, piano; registrazione dinamica degli strumenti MCP |
+| `js/tools-web.js` | ricerca web (`web_search`: Google/Gemini, DuckDuckGo, Tavily, Serper, Exa): estratto da `tools.js`, che lo chiama passandogli le sue utilità interne |
 | `js/tools-sandbox.js` | esecuzione JS/Python isolati (`run_javascript`, `run_python`): estratto da `tools.js`, che lo chiama passandogli le sue utilità interne |
 | `js/mcp.js` | client MCP (Streamable HTTP; richieste native su Android) |
 | `js/files.js` | file creati (IndexedDB `miaai_files`), Condividi/Salva (`shareBlob`) |
