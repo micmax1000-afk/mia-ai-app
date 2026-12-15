@@ -16,6 +16,7 @@ Lingua: **italiano** (interfaccia, messaggi di errore, commit, README, risposte 
 | File | Ruolo |
 |--|--|
 | `index.html`, `css/` | interfaccia (stile chat, barra laterale su schermi ≥960px) |
+| `js/app-stats.js` | statistiche velocità modelli e consumo token/costo: estratto da `app.js`, che gli passa stato e funzioni condivise |
 | `js/app.js` | stato, impostazioni, chat, **ciclo agente** (`runAssistant` → `P.chat(..., {full:true})` → `executeToolCalls` → …), «disegna…», importa/esporta chat, voce |
 | `js/providers.js` | provider (Gemini + API compatibili OpenAI), streaming, chiamate a funzioni, elenco modelli |
 | `js/tools.js` | **gli strumenti dell'agente** (`def('nome', {...})`): GitHub, file, ricerca web, immagini, note, piano; registrazione dinamica degli strumenti MCP |
