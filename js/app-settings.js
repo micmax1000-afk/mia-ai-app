@@ -7,7 +7,7 @@
   'use strict';
 
   global.MiaAppSettings = function (api) {
-    const { $,P,Tools,Files,Mcp,nativePlugin,settings,DEFAULT_SETTINGS,LS_SETTINGS,MAX_FALLBACKS,save,toast,current,persistConvs,profile,isConfigured,addFavorite,applyTheme,autoGrow,keepAwake,maxSteps,workBranch,rememberRepo,renderConvList,renderMessages,renderPending,renderSpeedStats,uid,updateHeader } = api;
+    const { $,P,Tools,Files,Mcp,nativePlugin,settings,DEFAULT_SETTINGS,LS_SETTINGS,MAX_FALLBACKS,save,toast,current,persistConvs,profile,isConfigured,addFavorite,applyTheme,autoGrow,keepAwake,maxSteps,workBranch,rememberRepo,renderConvList,renderMessages,renderPending,renderSpeedStats,uid,updateHeader,pausedModels } = api;
 
   // ─── Impostazioni a sezioni (tendine) ─────────────────────
   const SEC_KEY = 'miaai_set_open';
@@ -43,6 +43,8 @@
     set('gh', settings.githubRepo ? 'predefinito: ' + settings.githubRepo : settings.githubToken ? 'token inserito, nessun repository predefinito' : 'nessun token');
     set('agent', settings.agentEnabled ? 'attiva · ' + (settings.githubUseBranch !== false ? 'branch di lavoro ' + workBranch() : 'scrive sul principale') : 'spenta');
     set('sync', settings.syncRepo ? settings.syncRepo + (settings.syncAuto ? ' · automatica' : '') : 'non configurata');
+    const errN = (settings.errorLog || []).reduce((a, e) => a + (e.count || 1), 0);
+    set('status', errN ? errN + ' errori registrati' : 'nessun errore registrato');
   }
 
   /** Versione dell'app (su Android dal sistema, altrimenti da version.json della versione web). */
@@ -282,6 +284,7 @@
     $('#githubNewChatRepo').checked = !!settings.githubNewChatRepo;
     renderSpeedStats();
     renderErrorLog();
+    renderStatus();
     $('#autoResume').checked = settings.autoResume !== false;
     $('#notifications').checked = settings.notifications !== false;
     renderFallbacks();
@@ -638,6 +641,90 @@
     );
   }
 
+  // ─── Backup completo cifrato (chat, impostazioni, chiavi) ───
+  const BACKUP_ITER = 600000;
+  const b64 = (buf) => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+  const unb64 = (s) => Uint8Array.from(atob(String(s || '')), (c) => c.charCodeAt(0));
+  async function backupKey(password, salt, iter) {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  function backupPassword() {
+    const el = $('#backupPassword');
+    const pw = el ? el.value : '';
+    if (!pw || pw.length < 8) { toast('Scegli una password di almeno 8 caratteri per il backup'); return null; }
+    return pw;
+  }
+  async function exportBackup() {
+    const pw = backupPassword();
+    if (!pw) return;
+    if (!window.crypto || !crypto.subtle) return toast('Cifratura non disponibile in questo ambiente');
+    try {
+      let notes = null;
+      try { notes = JSON.parse(localStorage.getItem('miaai_v1_notes') || 'null'); } catch (_) {}
+      const payload = {
+        app: 'mia-ai', kind: 'backup', version: 1, exported: new Date().toISOString(),
+        settings: JSON.parse(JSON.stringify(settings)),
+        conversations: api.getConversations(), currentId: api.getCurrentId(), notes
+      };
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const key = await backupKey(pw, salt, BACKUP_ITER);
+      const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(payload)));
+      const file = { app: 'mia-ai-backup', version: 1, kdf: 'PBKDF2-SHA256', iter: BACKUP_ITER, salt: b64(salt), iv: b64(iv), data: b64(data) };
+      const blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' });
+      const name = 'mia-ai-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+      const how = await Files.shareBlob(blob, name, 'application/json');
+      toast(how === 'downloaded' ? 'Backup cifrato scaricato: conservalo con la password' : 'Backup cifrato pronto');
+    } catch (e) {
+      toast('Backup non riuscito: ' + ((e && e.message) || e));
+    }
+  }
+  async function importBackup(file) {
+    if (!file) return;
+    const pw = backupPassword();
+    if (!pw) return;
+    if (file.size > 100 * 1024 * 1024) return toast('File troppo grande (massimo 100 MB)');
+    let payload;
+    try {
+      const f = JSON.parse(await file.text());
+      if (!f || f.app !== 'mia-ai-backup' || f.version !== 1) return toast('Il file non è un backup di Mia');
+      const key = await backupKey(pw, unb64(f.salt), Math.min(2000000, Math.max(100000, Number(f.iter) || BACKUP_ITER)));
+      const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(f.iv) }, key, unb64(f.data));
+      payload = JSON.parse(new TextDecoder().decode(plain));
+    } catch (_) {
+      return toast('Password sbagliata o file danneggiato: backup non ripristinato');
+    }
+    if (!payload || payload.app !== 'mia-ai' || !Array.isArray(payload.conversations))
+      return toast('Il backup non contiene dati di Mia');
+    const cleaned = payload.conversations.slice(0, 2000).map(cleanConversation).filter(Boolean);
+    const replace = confirm('Ripristinare il backup SOSTITUENDO chat, impostazioni e chiavi attuali?\n\nOK = sostituisci tutto\nAnnulla = unisci solo le chat (impostazioni e chiavi restano quelle attuali)');
+    if (replace) {
+      if (payload.settings && typeof payload.settings === 'object') {
+        Object.keys(settings).forEach((k) => delete settings[k]);
+        Object.assign(settings, JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), payload.settings);
+        save(LS_SETTINGS, settings);
+      }
+      api.setConversations(cleaned);
+      api.setCurrentId(cleaned.some((c) => c.id === payload.currentId) ? payload.currentId : null);
+      if (payload.notes) { try { localStorage.setItem('miaai_v1_notes', JSON.stringify(payload.notes)); } catch (_) {} }
+      persistConvs();
+      applyTheme(); updateHeader(); fillProviderFields(); renderFallbacks(); renderMcpList(); renderErrorLog();
+      renderConvList(); renderMessages();
+      toast('Backup ripristinato: chat, impostazioni e chiavi sostituite');
+    } else {
+      const byId = new Map(api.getConversations().map((c) => [c.id, c]));
+      let added = 0;
+      cleaned.forEach((c) => {
+        const ex = byId.get(c.id);
+        if (!ex) { api.getConversations().push(c); added++; }
+        else if (c.updated > ex.updated) Object.assign(ex, c);
+      });
+      persistConvs(); renderConvList(); renderMessages();
+      toast('Backup unito: ' + added + ' chat nuove, impostazioni invariate');
+    }
+  }
+
   // ─── Registro errori dell'agente e lezioni proposte ───────
   function renderErrorLog() {
     const ul = $('#errorLog');
@@ -674,6 +761,32 @@
     save(LS_SETTINGS, settings);
     renderErrorLog();
     toast('Registro errori svuotato');
+  }
+
+
+  /** Sezione «Stato»: tutto in un posto, riusando i dati già raccolti. */
+  function renderStatus() {
+    const ul = $('#statusList');
+    if (!ul) return;
+    ul.innerHTML = '';
+    const row = (txt) => { const li = document.createElement('li'); li.textContent = txt; ul.appendChild(li); };
+    const ver = ($('#appVersion') && $('#appVersion').textContent) || '';
+    row(ver || 'Versione: vedi in fondo a Sincronizzazione e dati');
+    const withKey = Object.keys(P.PRESETS).filter((id) => { const pr = profile(id); return pr && pr.apiKey; });
+    row('Chiavi inserite: ' + (withKey.length ? withKey.map((id) => (P.PRESETS[id].short || P.PRESETS[id].label)).join(', ') : 'nessuna'));
+    const paused = pausedModels ? pausedModels() : [];
+    row(paused.length
+      ? 'Modelli in pausa (limite raggiunto): ' + paused.map((m) => m.key.replace('|', ' · ') + ' fino alle ' + new Date(m.until).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })).join('; ')
+      : 'Nessun modello in pausa');
+    const errs = settings.errorLog || [];
+    row(errs.length
+      ? 'Registro errori: ' + errs.reduce((a, e) => a + (e.count || 1), 0) + ' errori (' + errs.length + ' tipi)'
+      : 'Registro errori: vuoto');
+    const month = new Date().toISOString().slice(0, 7);
+    const usage = (settings.usageStats && settings.usageStats[month]) || {};
+    let req = 0, tokIn = 0, tokOut = 0;
+    Object.values(usage).forEach((u) => { req += u.n || 0; tokIn += u.in || 0; tokOut += u.out || 0; });
+    row('Consumo di ' + month + ': ' + req + ' richieste, ' + tokIn + ' token in entrata, ' + tokOut + ' in uscita');
   }
 
   // ─── Salute di chiavi e modelli ───────────────────────────
@@ -717,6 +830,6 @@
     btn.disabled = false;
   }
 
-    return { renderErrorLog, proposeLesson, clearErrorLog, testKeys, restoreSections, showVersion, bindFallbacks, openPicker, closePicker, editMessage, openDrawer, closeDrawer, fillProviderFields, openSettings, saveProviderFields, closeSettings, syncSearchFields, renderMcpList, renderModelResults, loadModels, exportChats, cleanConversation, importChats };
+    return { renderErrorLog, proposeLesson, clearErrorLog, testKeys, restoreSections, showVersion, bindFallbacks, openPicker, closePicker, editMessage, openDrawer, closeDrawer, fillProviderFields, openSettings, saveProviderFields, closeSettings, syncSearchFields, renderMcpList, renderModelResults, loadModels, exportChats, cleanConversation, importChats, exportBackup, importBackup, renderStatus };
   };
 })(window);

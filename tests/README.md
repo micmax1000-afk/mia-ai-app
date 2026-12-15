@@ -93,4 +93,4 @@ node tests/valuta-compiti.js                 # valida ed elenca il set
 node tests/valuta-compiti.js risultati.json  # punteggio: {"id": {"ok": true, "nota": "..."}}
 ```
 
-I compiti si eseguono a mano in app (o coperti dai test e2e simulati dove esistono); lo script non chiama servizi e non consuma crediti. Limite onesto: non è un benchmark automatico con modelli veri, perché consumerebbe crediti e i servizi gratuiti non sono stabili.
+La scheda guidata `compiti-prova-scheda.md` li elenca uno per uno (cosa chiedere, cosa conta come riuscito, tabella per data/modello/esito). I compiti si eseguono a mano in app (o coperti dai test e2e simulati dove esistono); lo script non chiama servizi e non consuma crediti. Limite onesto: non è un benchmark automatico con modelli veri, perché consumerebbe crediti e i servizi gratuiti non sono stabili.

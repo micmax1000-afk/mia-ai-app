@@ -33,7 +33,7 @@ const handler = async route => {
 (async () => {
   const br = await chromium.launch(); const errs=[];
   const T = Date.now();
-  const mkSettings = (extra) => Object.assign({provider:'gemini',profiles:{gemini:{apiKey:'CHIAVE-SEGRETA-GEMINI',model:'gemini-3.5-flash',baseUrl:'https://generativelanguage.googleapis.com/v1beta'}},theme:'dark',favorites:[],autoFallback:false,agentEnabled:false,systemPrompt:'Sei Mia.',temperature:0.7,githubToken:'ghp_TOKEN_SEGRETO',syncRepo:'mario/mia-dati'}, extra||{});
+  const mkSettings = (extra) => Object.assign({provider:'gemini',profiles:{gemini:{apiKey:'CHIAVE-SEGRETA-GEMINI',model:'gemini-3.5-flash',baseUrl:'https://generativelanguage.googleapis.com/v1beta'}},theme:'dark',favorites:[],autoFallback:false,agentEnabled:false,autoResume:false,systemPrompt:'Sei Mia.',temperature:0.7,githubToken:'ghp_TOKEN_SEGRETO',syncRepo:'mario/mia-dati'}, extra||{});
   const device = async (settings, convs) => {
     const ctx = await br.newContext({viewport:{width:390,height:844}}); await ctx.route('https://api.github.com/**', handler);
     const page = await ctx.newPage(); page.on('pageerror', e => errs.push(e.message));
@@ -41,7 +41,7 @@ const handler = async route => {
     await page.goto('http://localhost:8076/'); await page.waitForSelector('#input');
     return {ctx,page};
   };
-  const ui = async (page) => { if (await page.locator('#drawer.open').count()) await page.evaluate(()=>document.querySelector('#scrim').click()); await page.click('#menuBtn'); await page.click('.drawer [data-open-settings]').then(()=>page.evaluate(()=>document.querySelectorAll('details.set-sec,details.set-sub').forEach(d=>d.open=true))); await page.click('#syncNow'); await page.waitForFunction(()=>{ const t=document.querySelector('#syncStatus').textContent; return t && !/in corso/.test(t); },null,{timeout:20000}); const t = await page.locator('#syncStatus').textContent(); await page.click('#closeSettings'); return t; };
+  const ui = async (page) => { if (await page.locator('#drawer.open').count()) await page.evaluate(()=>document.querySelector('#scrim').click()); await page.click('#menuBtn'); await page.click('.drawer [data-open-settings]').then(()=>page.evaluate(()=>document.querySelectorAll('details.set-sec,details.set-sub').forEach(d=>d.open=true))); await page.evaluate(()=>{ document.querySelector('#syncStatus').textContent=''; document.querySelector('#syncNow').click(); }); await page.waitForFunction(()=>{ const t=document.querySelector('#syncStatus').textContent; return t && !/in corso/.test(t); },null,{timeout:20000}); const t = await page.locator('#syncStatus').textContent(); await page.click('#closeSettings'); return t; };
   const titles = async (page) => { if (await page.locator('#drawer.open').count()) await page.evaluate(()=>document.querySelector('#scrim').click()); await page.click('#menuBtn'); const t=(await page.locator('#convList .open-conv > span').allTextContents()).sort().join(' | '); await page.evaluate(()=>document.querySelector('#scrim').click()); return t; };
   const stored = (page) => page.evaluate(()=>JSON.parse(localStorage.getItem('miaai_v1_conversations')||'[]'));
 

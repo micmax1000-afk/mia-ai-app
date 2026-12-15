@@ -23,6 +23,7 @@
   }
 
   function saveToken(token) {
+    if (window.MiaPersistSettings) return window.MiaPersistSettings({ githubToken: token });
     const s = settings();
     s.githubToken = token;
     try {
@@ -131,6 +132,7 @@
     });
 
     $('#ghRepo').addEventListener('change', () => {
+      if (window.MiaPersistSettings) return window.MiaPersistSettings({ githubRepo: $('#ghRepo').value });
       const s = settings();
       s.githubRepo = $('#ghRepo').value;
       try {
@@ -145,7 +147,8 @@
       const s = settings();
       s.githubToken = token();
       s.githubRepo = repo.owner + '/' + repo.repo;
-      try {
+      if (window.MiaPersistSettings) window.MiaPersistSettings({ githubToken: s.githubToken, githubRepo: s.githubRepo });
+      else try {
         localStorage.setItem('miaai_v1_settings', JSON.stringify(s));
       } catch (_) {}
       $('#closeSettings').click();
