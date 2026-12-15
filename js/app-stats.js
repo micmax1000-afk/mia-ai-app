@@ -117,6 +117,16 @@
     });
     return { in: i, out: o, cost, est };
   }
+  /** Riga discreta di fine compito: token usati (somma dei passi) e costo stimato se il prezzo è noto. */
+  function taskCostText(messages) {
+    const byModel = chatUsageByModel({ messages: messages || [] });
+    const t = totalsOf(byModel);
+    if (!t.in && !t.out) return '';
+    const priced = Object.keys(byModel).filter((k) => settings.prices[k]);
+    const allPriced = priced.length === Object.keys(byModel).length;
+    return 'Compito: ' + (t.est ? '≈' : '') + fmtTok(t.in + t.out) + ' token (' + fmtTok(t.in) + '→' + fmtTok(t.out) + ')' +
+      (priced.length ? ' · costo stimato ' + fmtUsd(t.cost) + (allPriced ? '' : ' (solo modelli con prezzo)') : '');
+  }
   function updateChatBar() {
     const rb = $('#repoBtn');
     const ub = $('#usageBtn');
@@ -252,6 +262,6 @@
     });
   }
 
-    return { speedText, recordSpeed, renderSpeedStats, fmtTok, recordUsage, updateChatBar, bindRepoUsage };
+    return { speedText, recordSpeed, renderSpeedStats, fmtTok, recordUsage, taskCostText, updateChatBar, bindRepoUsage };
   };
 })(window);

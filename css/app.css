@@ -322,7 +322,11 @@ html[data-offline='1'] .net-dot {
 }
 .conv-list .open-conv span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
 .conv-list .open-conv small { color: var(--muted); font-size: 12px; }
+.conv-list mark { background: var(--accent); color: var(--bg); border-radius: 3px; padding: 0 1px; }
 .conv-list .del-conv { border: 0; background: none; color: var(--muted); padding: 10px; cursor: pointer; }
+.conv-list .conv-act { border: 0; background: none; color: var(--muted); padding: 8px 4px; cursor: pointer; opacity: .45; font-size: 13px; }
+.conv-list .conv-act.on { opacity: 1; }
+.conv-list li.archived { opacity: .65; }
 
 .btn {
   border: 0; border-radius: 12px; padding: 10px 14px;
@@ -374,6 +378,7 @@ html[data-offline='1'] .net-dot {
   padding: 8px 16px; border-radius: 999px; z-index: 30; font-size: 14px;
   width: max-content; max-width: calc(100vw - 32px); text-align: center;
 }
+.task-cost { color: var(--muted); font-size: 11px; opacity: .8; padding: 2px 4px 0; }
 .model-tag { margin-left: auto; overflow-wrap: anywhere; color: var(--muted); font-size: 11px; opacity: .8; padding-right: 4px; }
 .pick-list { padding: 0; margin: 8px 0 12px; }
 .pick-list .pick {
@@ -533,6 +538,7 @@ html[data-offline='1'] .net-dot {
 
 .speed-list { list-style: none; margin: 6px 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .speed-list li { padding: 6px 8px; border: 1px solid var(--border, rgba(128,128,128,.35)); border-radius: 10px; overflow-wrap: anywhere; }
+.speed-list li .btn { margin-left: 8px; padding: 4px 10px; font-size: 12px; }
 
 /* Impostazioni a tendine */
 details.set-sec { border: 1px solid var(--border, rgba(128,128,128,.35)); border-radius: 14px; margin: 10px 0; background: transparent; }

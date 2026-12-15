@@ -263,7 +263,9 @@
               <button type="button" class="btn ghost" id="errorLesson">Proponi una lezione per MIA.md</button>
               <button type="button" class="btn ghost" id="errorClear">Svuota</button>
             </div>
-            <small class="hint">Mia segna qui gli errori degli strumenti (strumento, messaggio, quante volte). «Proponi una lezione» prepara un testo da condividere o incollare: la lezione entra in MIA.md solo se la approvi tu e la fai scrivere a Mia con la solita conferma.</small>
+            <small class="hint">Mia segna qui gli errori degli strumenti (strumento, messaggio, quante volte). Con «Approva lezione» la regola entra nelle istruzioni dell'agente per il repository della chat corrente (o per tutti, se la chat non ha un repository): succede solo se la approvi tu, mai da sola. «Proponi una lezione per MIA.md» prepara invece un testo da condividere o incollare.</small>
+            <span>Lezioni approvate</span>
+            <ul class="speed-list" id="lessonsList"></ul>
           </div>
           <label class="field check-field">
             <input type="checkbox" id="autoReview">
@@ -511,6 +513,7 @@
 <script src="js/sync.js"></script>
 <script src="js/github.js"></script>
 <script src="js/github-ui.js"></script>
+<script src="js/app-secrets.js"></script>
 <script src="js/app-state.js"></script>
 <script src="js/app-resume.js"></script>
 <script src="js/app-undo.js"></script>

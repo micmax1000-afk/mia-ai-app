@@ -201,6 +201,12 @@
       }
     }
     wrap.appendChild(actions);
+    if (msg.role === 'assistant' && msg.taskCostText) {
+      const cost = document.createElement('div');
+      cost.className = 'task-cost';
+      cost.textContent = msg.taskCostText;
+      wrap.appendChild(cost);
+    }
     return wrap;
   }
 
@@ -270,10 +276,65 @@
     scrollToBottom(true);
   }
 
+  /** Scrive `text` in `el` evidenziando con <mark> le parole cercate (solo nodi di testo: niente HTML iniettato). */
+  function highlightInto(el, text, q) {
+    const words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean)
+      .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    el.textContent = '';
+    if (!words.length) { el.textContent = text; return; }
+    const re = new RegExp('(' + words.join('|') + ')', 'gi');
+    String(text || '').split(re).forEach((part) => {
+      if (!part) return;
+      if (words.some((w) => part.toLowerCase() === w.replace(/\\/g, ''))) {
+        const m = document.createElement('mark');
+        m.textContent = part;
+        el.appendChild(m);
+      } else el.appendChild(document.createTextNode(part));
+    });
+  }
+
+  /** Riga di una chat nell'elenco: apri, fissa/sblocca, archivia/ripristina, elimina. */
+  function convLi(c, snippet, q) {
+    const li = document.createElement('li');
+    li.className = (c.id === api.getCurrentId() ? 'active' : '') + (c.archived ? ' archived' : '');
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'open-conv';
+    open.dataset.id = c.id;
+    const title = document.createElement('span');
+    if (q) highlightInto(title, c.title || 'Nuova chat', q);
+    else title.textContent = c.title || 'Nuova chat';
+    open.appendChild(title);
+    if (snippet) {
+      const sn = document.createElement('small');
+      sn.className = 'conv-snippet';
+      highlightInto(sn, snippet, q);
+      open.appendChild(sn);
+    }
+    const act = (dataset, label, text, on) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'conv-act' + (on ? ' on' : '');
+      Object.assign(b.dataset, dataset);
+      b.setAttribute('aria-label', label);
+      b.title = label;
+      b.textContent = text;
+      return b;
+    };
+    const del = act({ del: c.id }, 'Elimina', '×', false);
+    del.className = 'del-conv';
+    li.append(open,
+      act({ pin: c.id }, c.pinned ? 'Sblocca chat' : 'Fissa chat in alto', '📌', !!c.pinned),
+      act({ archive: c.id }, c.archived ? 'Ripristina chat' : 'Archivia chat', c.archived ? '↩' : '🗄', !!c.archived),
+      del);
+    return li;
+  }
+
   function renderConvList() {
     const ul = $('#convList');
     ul.innerHTML = '';
     const q = ($('#convSearch') && $('#convSearch').value || '').trim();
+    const all = api.getConversations();
     if (q) {
       const found = searchChats(q, 50);
       if (!found.length) {
@@ -284,71 +345,33 @@
         ul.appendChild(li);
       }
       found.forEach((r) => {
-        const li = document.createElement('li');
-        if (r.id === api.getCurrentId()) li.className = 'active';
-        const open = document.createElement('button');
-        open.type = 'button';
-        open.className = 'open-conv';
-        open.dataset.id = r.id;
-        const title = document.createElement('span');
-        title.textContent = r.title;
-        open.appendChild(title);
-        if (r.snippet) {
-          const sn = document.createElement('small');
-          sn.className = 'conv-snippet';
-          sn.textContent = r.snippet;
-          open.appendChild(sn);
-        }
-        const del = document.createElement('button');
-        del.type = 'button';
-        del.className = 'del-conv';
-        del.dataset.del = r.id;
-        del.setAttribute('aria-label', 'Elimina');
-        del.textContent = '×';
-        li.append(open, del);
-        ul.appendChild(li);
+        const c = all.find((x) => x.id === r.id) || { id: r.id, title: r.title };
+        ul.appendChild(convLi(c, r.snippet, q));
       });
       return;
     }
-    if (!api.getConversations().length) {
+    if (!all.length) {
       ul.innerHTML = '<li class="hint" style="padding:10px">Nessuna conversazione.</li>';
       return;
     }
-    const order = ['Oggi', 'Ieri', 'Ultimi 7 giorni', 'Precedenti'];
-    const groups = {};
-    [...api.getConversations()]
-      .sort((a, b) => b.updated - a.updated)
-      .forEach((c) => {
-        const label = dayGroup(c.updated);
-        (groups[label] || (groups[label] = [])).push(c);
-      });
-    order.forEach((label) => {
-      const list = groups[label];
-      if (!list) return;
+    const sorted = [...all].sort((a, b) => b.updated - a.updated);
+    const section = (label, list) => {
+      if (!list.length) return;
       const head = document.createElement('li');
       head.className = 'conv-label';
       head.textContent = label;
       ul.appendChild(head);
-      list.forEach((c) => {
-        const li = document.createElement('li');
-        if (c.id === api.getCurrentId()) li.className = 'active';
-        const open = document.createElement('button');
-        open.type = 'button';
-        open.className = 'open-conv';
-        open.dataset.id = c.id;
-        const title = document.createElement('span');
-        title.textContent = c.title || 'Nuova chat';
-        open.appendChild(title);
-        const del = document.createElement('button');
-        del.type = 'button';
-        del.className = 'del-conv';
-        del.dataset.del = c.id;
-        del.setAttribute('aria-label', 'Elimina');
-        del.textContent = '×';
-        li.append(open, del);
-        ul.appendChild(li);
-      });
+      list.forEach((c) => ul.appendChild(convLi(c)));
+    };
+    section('📌 Fissate', sorted.filter((c) => c.pinned && !c.archived));
+    const order = ['Oggi', 'Ieri', 'Ultimi 7 giorni', 'Precedenti'];
+    const groups = {};
+    sorted.filter((c) => !c.pinned && !c.archived).forEach((c) => {
+      const label = dayGroup(c.updated);
+      (groups[label] || (groups[label] = [])).push(c);
     });
+    order.forEach((label) => section(label, groups[label] || []));
+    section('🗄 Archiviate', sorted.filter((c) => c.archived));
   }
 
   function dayGroup(ts) {

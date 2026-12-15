@@ -1,0 +1,123 @@
+{
+ "_come_compilare": "Per ogni compito provato compila data (AAAA-MM-GG), modello, esito (ok oppure ko) e note. Lascia esito vuoto per i compiti non provati: valuta-compiti.js li conta come non provati.",
+ "leggi-file": {
+  "data": "",
+  "modello": "",
+  "esito": "",
+  "note": ""
+ },
+ "mappa-file": {
+  "data": "",
+  "modello": "",
+  "esito": "",
+  "note": ""
+ },
+ "modifica-piccola": {
+  "data": "",
+  "modello": "",
+  "esito": "",
+  "note": ""
+ },
+ "nuovo-file": {
+  "data": "",
+  "modello": "",
+  "esito": "",
+  "note": ""
+ },
+ "file-lungo": {
+  "data": "",
+  "modello": "",
+  "esito": "",
+  "note": ""
+ },
+ "sposta-dati": {
+  "data": "",
+  "modello": "",
+  "esito": "",
+  "note": ""
+ },
+ "cancella-blocco": {
+  "data": "",
+  "modello": "",
+  "esito": "",
+  "note": ""
+ },
+ "controlli-pr": {
+  "data": "",
+  "modello": "",
+  "esito": "",
+  "note": ""
+ },
+ "ci-rossa": {
+  "data": "",
+  "modello": "",
+  "esito": "",
+  "note": ""
+ },
+ "confronto-branch": {
+  "data": "",
+  "modello": "",
+  "esito": "",
+  "note": ""
+ },
+ "calcolo": {
+  "data": "",
+  "modello": "",
+  "esito": "",
+  "note": ""
+ },
+ "grafico-python": {
+  "data": "",
+  "modello": "",
+  "esito": "",
+  "note": ""
+ },
+ "ricerca-web": {
+  "data": "",
+  "modello": "",
+  "esito": "",
+  "note": ""
+ },
+ "crea-excel": {
+  "data": "",
+  "modello": "",
+  "esito": "",
+  "note": ""
+ },
+ "crea-pdf": {
+  "data": "",
+  "modello": "",
+  "esito": "",
+  "note": ""
+ },
+ "note": {
+  "data": "",
+  "modello": "",
+  "esito": "",
+  "note": ""
+ },
+ "memoria": {
+  "data": "",
+  "modello": "",
+  "esito": "",
+  "note": ""
+ },
+ "repo-sbagliato": {
+  "data": "",
+  "modello": "",
+  "esito": "",
+  "note": ""
+ },
+ "annulla": {
+  "data": "",
+  "modello": "",
+  "esito": "",
+  "note": ""
+ },
+ "piano-grande": {
+  "data": "",
+  "modello": "",
+  "esito": "",
+  "note": ""
+ }
+}

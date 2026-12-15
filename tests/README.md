@@ -49,6 +49,10 @@ Serve Node 18 o più recente. Il runner prepara da solo la cartella `www/` (`scr
 | 22 | Mia Bridge: token, strumenti, percorsi fuori cartella, timeout, sola lettura |
 | 23 | PDF: testo estratto per i modelli senza lettura nativa, Gemini/OpenRouter, scansioni, 120 pagine, file rotto |
 | 24 | ricerca nelle chat e nelle note, Memoria (impostazioni e strumento) |
+| 55 | lezioni approvate dal registro errori: salvate per repository, nel prompt agente, cancellabili |
+| 56 | costo per compito: riga token/costo a fine lavoro con strumenti, assente nelle risposte semplici |
+| 57 | ricerca nelle chat: titolo e testo, anteprima con parola evidenziata, tocco apre la chat |
+| 58 | chat fissate (in alto) e archiviate (sezione separata), flag conservati in importazione |
 | 44 | controlli (test, build) delle pull request: esito nella lettura, unione rifiutata se rossi, in corso, con conflitti o bozza |
 | 43 | risposte tagliate per lunghezza che continuano da sole, file scritti a pezzi (github_append_file), piano obbligatorio nei lavori grandi, tempo di preparazione |
 | 42 | parere di un'altra app sulla modifica (Condividi, ritorno nel riquadro o «Incolla»), rifiuto con il parere al modello, «Decido dopo» e «procedi» |
@@ -89,8 +93,10 @@ vanno verificati sul telefono (APK da GitHub Actions). Non provano i servizi ver
 `compiti-prova.json` contiene 20 compiti veri del proprietario (lettura, modifiche, file lunghi, controlli PR, calcoli, file creati…), ognuno con strumenti attesi, criterio di successo e tipo di verifica. Servono a misurare se un cambio di modello o di istruzioni migliora o peggiora Mia, invece di andare a sensazione.
 
 ```bash
-node tests/valuta-compiti.js                 # valida ed elenca il set
-node tests/valuta-compiti.js risultati.json  # punteggio: {"id": {"ok": true, "nota": "..."}}
+node tests/valuta-compiti.js                                # valida ed elenca il set
+node tests/valuta-compiti.js tests/compiti-prova-risultati.json  # punteggio dal file risultati
 ```
+
+`compiti-prova-risultati.json` è già pronto da compilare: i 20 id con campi vuoti `data`/`modello`/`esito`/`note` (esito `ok` o `ko`; vuoto = non provato, contato come tale senza errori). Accettato anche il vecchio formato `{"id": {"ok": true, "nota": "..."}}`.
 
 La scheda guidata `compiti-prova-scheda.md` li elenca uno per uno (cosa chiedere, cosa conta come riuscito, tabella per data/modello/esito). I compiti si eseguono a mano in app (o coperti dai test e2e simulati dove esistono); lo script non chiama servizi e non consuma crediti. Limite onesto: non è un benchmark automatico con modelli veri, perché consumerebbe crediti e i servizi gratuiti non sono stabili.

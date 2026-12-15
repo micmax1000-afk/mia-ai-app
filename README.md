@@ -5,7 +5,7 @@ App di chat AI personale per Android (Capacitor), senza bundler: HTML + CSS + Ja
 ## Funzioni
 
 - Chat con risposte in streaming, pulsante ■ per fermare
-- Più conversazioni salvate sul dispositivo (menu ☰), modifica messaggio, rigenera, copia
+- Più conversazioni salvate sul dispositivo (menu ☰, con ricerca in titolo e messaggi: anteprima del messaggio trovato con la parola evidenziata, tocco per aprire; 📌 fissa una chat in alto, 🗄 la archivia in una sezione separata senza cancellarla), modifica messaggio, rigenera, copia
 - Markdown nelle risposte (codice con pulsante «Copia»)
 - Istruzioni di sistema (personalità) e creatività regolabili
 - Tema chiaro/scuro, esportazione delle chat in JSON
@@ -245,6 +245,7 @@ Test end-to-end con Playwright, servizi esterni simulati (circa 1 minuto). Detta
 - `js/vendor/` — librerie incluse: JSZip (zip/xlsx), jsPDF (crea pdf) e pdf.js (legge pdf), caricate solo quando servono
 - `js/sync.js` — sincronizzazione delle chat con un repository GitHub privato
 - `js/markdown.js` — renderer Markdown sicuro (tutto l'HTML viene escapato)
+- `js/app-secrets.js` — segreti nell'archivio sicuro Android (Keystore)
 - `js/app-state.js` — helper di stato e salvataggio chat
 - `js/app-resume.js` — schermo acceso, notifiche, ripresa automatica
 - `js/app-undo.js` — secondo parere, riepilogo, annulla modifiche
@@ -262,11 +263,11 @@ Test end-to-end con Playwright, servizi esterni simulati (circa 1 minuto). Detta
 ## Repository di ogni chat e consumo di token
 - **Ogni chat ha il suo repository GitHub**: sopra la casella di scrittura c'è il riquadro «📁 nome/repository» (compare se hai inserito il token GitHub). **Una chat nuova parte senza repository**: lo scegli toccando il riquadro (elenco dei recenti, «Carica i miei repository», oppure incolla `nome-utente/repository` o l'indirizzo di GitHub). In modalità agente Mia usa GitHub solo su quel repository (e sul suo branch di lavoro); senza repository gli strumenti GitHub restano bloccati finché non lo scegli. Le chat che c'erano prima restano sul repository di prima.
 - In Impostazioni → GitHub la casella «Le chat nuove partono dal repository scelto qui sotto» ripristina il vecchio comportamento (di serie è spenta). Il repository scelto in quella sezione resta il «predefinito».
-- **Contatore dei token**: accanto al riquadro del repository c'è «≈ 12k token · $0,03». Sotto ogni risposta compare anche «1,2k→400 tk» (entrata→uscita). I token sono quelli dichiarati dal servizio (Gemini sempre; gli altri di solito); dove non li dà sono una **stima** (≈, circa 3,6 caratteri per token, le immagini ~800) e il numero è preceduto da «≈». Toccando il contatore vedi il consumo di questa chat e del mese, per modello, e puoi scrivere i **prezzi** (dollari per milione di token, entrata e uscita) dei modelli che paghi: il costo si calcola solo per quelli. L'IVA non è inclusa e i prezzi non sono precompilati (non li conosco con certezza: controlla il listino). Il consumo del mese si può azzerare.
+- **Contatore dei token**: accanto al riquadro del repository c'è «≈ 12k token · $0,03». Sotto ogni risposta compare anche «1,2k→400 tk» (entrata→uscita). I token sono quelli dichiarati dal servizio (Gemini sempre; gli altri di solito); dove non li dà sono una **stima** (≈, circa 3,6 caratteri per token, le immagini ~800) e il numero è preceduto da «≈». Toccando il contatore vedi il consumo di questa chat e del mese, per modello, e puoi scrivere i **prezzi** (dollari per milione di token, entrata e uscita) dei modelli che paghi: il costo si calcola solo per quelli. L'IVA non è inclusa e i prezzi non sono precompilati (non li conosco con certezza: controlla il listino). Il consumo del mese si può azzerare. A fine di un lavoro con strumenti, sotto la risposta finale compare anche una riga discreta con i token usati nel compito e, se hai scritto il prezzo del modello, il costo stimato (senza prezzo vedi solo i token); nelle risposte semplici senza strumenti non compare.
 
 ## Impostazioni a sezioni e versione dell'app
 - Le Impostazioni sono divise in **sezioni a tendina** (di serie solo «Modello e chiave» è aperta): *Istruzioni, memoria e aspetto*, *Ripiego, velocità e lavoro in background*, *GitHub*, *Modalità agente e strumenti* (con immagini, ricerca web e connettori in sotto-tendine), *Sincronizzazione e dati*. Accanto a ogni titolo c'è una riga di riassunto (per esempio «2 modelli di ripiego · ripresa automatica sì»). L'app ricorda quali sezioni hai aperto. I campi nelle sezioni chiuse vengono salvati lo stesso.
-- In fondo, nella sezione dei dati, c'è la **versione** («Mia AI · versione 0.4.0.57 (build 57)»). A ogni build dell'APK il numero di build aumenta da solo (`versionCode` = numero dell'esecuzione del workflow), così l'APK nuovo si installa **sopra** quello vecchio senza perdere le chat.
+- In fondo, nella sezione dei dati, c'è la **versione** («Mia AI · versione 0.5.0.57 (build 57)»). A ogni build dell'APK il numero di build aumenta da solo (`versionCode` = numero dell'esecuzione del workflow), così l'APK nuovo si installa **sopra** quello vecchio senza perdere le chat.
 - **Modelli di ripiego**: fino a **8**. Un modello che risponde «limite raggiunto / occupato» viene saltato per 2 minuti (1 ora se il limite è giornaliero): Mia passa subito al successivo. Se tutti falliscono il messaggio elenca ogni modello provato e il motivo.
 
 ## Velocità dei modelli e risposta «a poco a poco»
@@ -299,3 +300,5 @@ Se nel repository selezionato c'è un file `MIA.md` (o, se manca, `AGENTS.md` o 
 - Test: il workflow «Test» deve passare prima della pull request.
 ```
 Le regole del progetto non cambiano le protezioni dell'app (repository selezionato, branch di lavoro, conferme). Si legge il file dal branch principale; serve il token con accesso al repository.
+
+**Lezioni approvate**: in Impostazioni → Modalità agente, il registro errori elenca gli errori degli strumenti. Su un errore ripetuto, «Approva lezione» salva la regola per il repository della chat corrente (o per tutti, se la chat non ha un repository): da quel momento Mia la segue nelle istruzioni dell'agente di quel repository. Succede solo se la approvi tu, mai da sola; le lezioni approvate si vedono e si cancellano nella stessa sezione. Il backup cifrato le conserva; la sincronizzazione delle chat no.

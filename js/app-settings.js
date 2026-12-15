@@ -7,7 +7,7 @@
   'use strict';
 
   global.MiaAppSettings = function (api) {
-    const { $,P,Tools,Files,Mcp,nativePlugin,settings,DEFAULT_SETTINGS,LS_SETTINGS,MAX_FALLBACKS,save,toast,current,persistConvs,profile,isConfigured,addFavorite,applyTheme,autoGrow,keepAwake,maxSteps,workBranch,rememberRepo,renderConvList,renderMessages,renderPending,renderSpeedStats,uid,updateHeader,pausedModels } = api;
+    const { $,P,Tools,Files,Mcp,nativePlugin,settings,DEFAULT_SETTINGS,LS_SETTINGS,MAX_FALLBACKS,save,toast,current,persistConvs,profile,isConfigured,addFavorite,applyTheme,autoGrow,keepAwake,maxSteps,workBranch,rememberRepo,renderConvList,renderMessages,renderPending,renderSpeedStats,uid,updateHeader,pausedModels,chatRepo } = api;
 
   // ─── Impostazioni a sezioni (tendine) ─────────────────────
   const SEC_KEY = 'miaai_set_open';
@@ -284,6 +284,7 @@
     $('#githubNewChatRepo').checked = !!settings.githubNewChatRepo;
     renderSpeedStats();
     renderErrorLog();
+    renderLessons();
     renderStatus();
     $('#autoResume').checked = settings.autoResume !== false;
     $('#notifications').checked = settings.notifications !== false;
@@ -549,12 +550,15 @@
       const arr = (a) => (Array.isArray(a) ? a.slice(0, 20).map((x) => str(x, 300)) : []);
       out.workMemory = { goal: str(c.workMemory.goal, 300), facts: arr(c.workMemory.facts), decisions: arr(c.workMemory.decisions), next: arr(c.workMemory.next), updated: finiteNum(c.workMemory.updated) };
     }
+    if (c.pinned) out.pinned = true; // chat fissata in alto
+    if (c.archived) out.archived = true; // chat archiviata (fuori dall'elenco normale, non cancellata)
     if (typeof c.repo === 'string' && /^[\w.-]+\/[\w.-]+$/.test(c.repo)) out.repo = c.repo; // il repository della chat
     for (const m of c.messages.slice(0, 2000)) {
       if (!m || typeof m !== 'object' || !['user', 'assistant', 'tool'].includes(m.role)) continue;
       const n = { role: m.role, content: str(m.content, 300000) };
       if (m.error) n.error = true;
-      if (m.appGate) n.appGate = true; // messaggio del cancello di verifica, non una richiesta dell'utente
+      if (m.appGate) n.appGate = true;
+      if (m.taskCostText) n.taskCostText = str(m.taskCostText, 160); // riga costo del compito // messaggio del cancello di verifica, non una richiesta dell'utente
       if (m.model) n.model = str(m.model, 120);
       if (m.usage && typeof m.usage === 'object') n.usage = { key: str(m.usage.key, 120), in: finiteNum(m.usage.in), out: finiteNum(m.usage.out), est: !!m.usage.est };
       if (m.context) n.context = str(m.context, 20000);
@@ -709,7 +713,7 @@
       api.setCurrentId(cleaned.some((c) => c.id === payload.currentId) ? payload.currentId : null);
       if (payload.notes) { try { localStorage.setItem('miaai_v1_notes', JSON.stringify(payload.notes)); } catch (_) {} }
       persistConvs();
-      applyTheme(); updateHeader(); fillProviderFields(); renderFallbacks(); renderMcpList(); renderErrorLog();
+      applyTheme(); updateHeader(); fillProviderFields(); renderFallbacks(); renderMcpList(); renderErrorLog(); renderLessons();
       renderConvList(); renderMessages();
       toast('Backup ripristinato: chat, impostazioni e chiavi sostituite');
     } else {
@@ -737,9 +741,18 @@
       ul.appendChild(li);
       return;
     }
-    log.slice(0, 10).forEach((e) => {
+    log.slice(0, 10).forEach((e, i) => {
       const li = document.createElement('li');
       li.textContent = e.count + '× ' + e.tool + ' — ' + e.error;
+      if (e.count >= 2) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn ghost';
+        b.dataset.lessonApprove = i;
+        b.textContent = lessonApproved(e) ? '✓ Lezione approvata' : 'Approva lezione';
+        b.disabled = lessonApproved(e);
+        li.appendChild(b);
+      }
       ul.appendChild(li);
     });
   }
@@ -761,6 +774,72 @@
     save(LS_SETTINGS, settings);
     renderErrorLog();
     toast('Registro errori svuotato');
+  }
+
+  // ─── Lezioni approvate dall'utente (per repository) ──────
+  // Nascono dal registro errori SOLO con l'approvazione dell'utente:
+  // settings.lessons = { 'owner/repo': [{text, tool, created}], '': [globali] }.
+  // agentPrompt (app-agent.js) le inietta come regole approvate.
+  const lessonText = (e) => 'Con ' + e.tool + ' è successo ' + e.count + ' volte: «' + e.error + '». Prima di riprovare, controlla la causa e cambia strada.';
+  function lessonsMap() {
+    if (!settings.lessons || typeof settings.lessons !== 'object' || Array.isArray(settings.lessons)) settings.lessons = {};
+    return settings.lessons;
+  }
+  function lessonApproved(e) {
+    const repo = (chatRepo && chatRepo()) || '';
+    return (lessonsMap()[repo] || []).some((l) => l && l.text === lessonText(e));
+  }
+  function approveLesson(i) {
+    const e = (Array.isArray(settings.errorLog) ? settings.errorLog : [])[i];
+    if (!e || e.count < 2) return;
+    const repo = (chatRepo && chatRepo()) || '';
+    const list = lessonsMap()[repo] || (lessonsMap()[repo] = []);
+    const text = lessonText(e);
+    if (!list.some((l) => l && l.text === text)) {
+      list.push({ text, tool: e.tool, created: Date.now() });
+      if (list.length > 50) list.splice(0, list.length - 50);
+      save(LS_SETTINGS, settings);
+    }
+    renderErrorLog();
+    renderLessons();
+    toast(repo ? 'Lezione approvata per ' + repo + ': Mia la seguirà in quel repository' : 'Lezione approvata per tutti i repository');
+  }
+  function deleteLesson(repo, i) {
+    const list = lessonsMap()[repo || ''];
+    if (!Array.isArray(list) || !list[i]) return;
+    list.splice(i, 1);
+    if (!list.length) delete lessonsMap()[repo || ''];
+    save(LS_SETTINGS, settings);
+    renderErrorLog();
+    renderLessons();
+    toast('Lezione cancellata');
+  }
+  function renderLessons() {
+    const ul = $('#lessonsList');
+    if (!ul) return;
+    ul.innerHTML = '';
+    const entries = Object.entries(lessonsMap()).filter(([, l]) => Array.isArray(l) && l.length);
+    if (!entries.length) {
+      const li = document.createElement('li');
+      li.textContent = 'Nessuna lezione approvata: compaiono qui quando approvi una lezione dal registro errori qui sopra.';
+      ul.appendChild(li);
+      return;
+    }
+    entries.forEach(([repo, list]) => {
+      list.forEach((l, i) => {
+        const li = document.createElement('li');
+        li.textContent = (repo || 'Tutti i repository') + ' — ' + (l && l.text ? l.text : '');
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn ghost';
+        b.dataset.lessonDel = i;
+        b.dataset.lessonRepo = repo;
+        b.setAttribute('aria-label', 'Cancella lezione');
+        b.textContent = 'Cancella';
+        li.appendChild(b);
+        ul.appendChild(li);
+      });
+    });
   }
 
 
@@ -830,6 +909,6 @@
     btn.disabled = false;
   }
 
-    return { renderErrorLog, proposeLesson, clearErrorLog, testKeys, restoreSections, showVersion, bindFallbacks, openPicker, closePicker, editMessage, openDrawer, closeDrawer, fillProviderFields, openSettings, saveProviderFields, closeSettings, syncSearchFields, renderMcpList, renderModelResults, loadModels, exportChats, cleanConversation, importChats, exportBackup, importBackup, renderStatus };
+    return { renderErrorLog, proposeLesson, clearErrorLog, renderLessons, approveLesson, deleteLesson, testKeys, restoreSections, showVersion, bindFallbacks, openPicker, closePicker, editMessage, openDrawer, closeDrawer, fillProviderFields, openSettings, saveProviderFields, closeSettings, syncSearchFields, renderMcpList, renderModelResults, loadModels, exportChats, cleanConversation, importChats, exportBackup, importBackup, renderStatus };
   };
 })(window);
