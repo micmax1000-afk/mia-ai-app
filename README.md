@@ -229,6 +229,7 @@ Test end-to-end con Playwright, servizi esterni simulati (circa 1 minuto). Detta
 - `js/providers.js` — chiamate a Gemini e alle API compatibili OpenAI (streaming SSE)
 - `js/github.js` — integrazione GitHub (token + commit file)
 - `js/tools.js` — strumenti della modalità agente (GitHub, web, note, file)
+- `js/tools-preview.js` — anteprima delle modifiche, mappa del progetto, annulla
 - `js/tools-edit.js` — modifica precisa e struttura dei file GitHub (acorn)
 - `js/tools-github.js` — GitHub avanzato (ricerca nel codice, pull request, workflow)
 - `js/tools-files.js` — file creati (testo, zip, svg, immagini, pdf, xlsx)
