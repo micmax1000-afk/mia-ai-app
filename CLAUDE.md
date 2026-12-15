@@ -16,6 +16,7 @@ Lingua: **italiano** (interfaccia, messaggi di errore, commit, README, risposte 
 | File | Ruolo |
 |--|--|
 | `index.html`, `css/` | interfaccia (stile chat, barra laterale su schermi ≥960px) |
+| `js/app-settings.js` | impostazioni (tendine, ripieghi, cambio rapido, drawer, MCP, esporta/importa): estratto da `app.js`, stato mutabile via getter/setter |
 | `js/app-attachments.js` | allegati nel composer (lettura file/immagini/PDF, anteprima): estratto da `app.js`, `pending` resta in `app.js` via getter |
 | `js/app-device.js` | voce e dispositivo (microfono, lettura, comandi «Disegna…»/«modifica il file…», foto, condivisioni, plugin nativi): estratto da `app.js`, stato mutabile via getter/setter |
 | `js/app-stats.js` | statistiche velocità modelli e consumo token/costo: estratto da `app.js`, che gli passa stato e funzioni condivise |
