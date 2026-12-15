@@ -419,10 +419,32 @@
   def('update_plan', {
     description:
       'Scrive o aggiorna l\'elenco dei passi di un compito con più passaggi (visibile all\'utente). ' +
-      'Usalo all\'inizio di un lavoro lungo e aggiornalo man mano che completi i passi. Non fa altro: dopo averlo chiamato continua con il lavoro vero.',
+      'Usalo all\'inizio di un lavoro lungo e aggiornalo man mano che completi i passi. Dichiara anche i criteria (cosa conta come «fatto» e come lo verificherai): a fine lavoro l\'app controlla che le verifiche dichiarate siano avvenute dopo l\'ultima modifica, e se mancano ti rimanda a farle. Non fa altro: dopo averlo chiamato continua con il lavoro vero.',
     parameters: {
       type: 'object',
       properties: {
+        memory: {
+          type: 'object',
+          description: 'Memoria di lavoro del compito: resta salvata nella chat e ti viene rimostrata a ogni ripresa, anche dopo un interruzione. Aggiornala quando impari un fatto o prendi una decisione.',
+          properties: {
+            goal: { type: 'string', description: 'Obiettivo del compito in una riga.' },
+            facts: { type: 'array', items: { type: 'string' }, description: 'Fatti accertati (file, valori, esiti), uno per voce.' },
+            decisions: { type: 'array', items: { type: 'string' }, description: 'Decisioni prese e perché.' },
+            next: { type: 'array', items: { type: 'string' }, description: 'Prossimi passi in ordine.' }
+          }
+        },
+        criteria: {
+          type: 'array',
+          description: 'Criteri di «fatto» del lavoro, ognuno con come lo verificherai: l app controlla che la verifica sia davvero avvenuta dopo l ultima modifica.',
+          items: {
+            type: 'object',
+            properties: {
+              text: { type: 'string', description: 'Cosa deve essere vero alla fine.' },
+              verify: { type: 'string', enum: ['rilettura', 'confronto', 'controlli', 'prova_codice', 'altro'], description: 'Come lo verifichi: rilettura = rileggi i file modificati; confronto = github_compare; controlli = github_actions o controlli PR; prova_codice = run_javascript/run_python; altro = dichiara nella risposta cosa non hai potuto verificare.' }
+            },
+            required: ['text', 'verify']
+          }
+        },
         steps: {
           type: 'array',
           description: 'L\'elenco completo e aggiornato dei passi.',
@@ -560,16 +582,31 @@
    * Schemi da inviare al modello. Con opts.preferConnectors, se un connettore offre una ricerca (o una lettura) web,
    * gli strumenti equivalenti di Mia vengono nascosti, così il modello non deve scegliere tra due.
    */
+  // Preset di strumenti per tipo di compito (Impostazioni → Modalità agente):
+  // meno strumenti = meno confusione per i modelli piccoli e nessuna scrittura
+  // dove non serve. I connettori MCP restano solo in «tutti».
+  const PRESET_TOOLS = {
+    lettura: (t) => !t.write && !/^(create_|generate_image$|memory$|notes$)/.test(t.name),
+    github: (t) => t.name.startsWith('github_') || t.name === 'update_plan',
+    file: (t) => /^(create_|generate_image|run_|notes$|update_plan$|web_search$|read_webpage$)/.test(t.name)
+  };
+  function presetAllows(name, preset) {
+    const fn = PRESET_TOOLS[preset];
+    if (!fn) return true;
+    const t = TOOLS[name];
+    return !!t && fn(t);
+  }
   function definitions(opts) {
     const hide = new Set();
+    const preset = opts && PRESET_TOOLS[opts.preset];
     if (opts && opts.preferConnectors) {
       const w = connectorWeb();
       if (w.search) hide.add('web_search');
       if (w.fetch) hide.add('read_webpage');
     }
     return Object.values(TOOLS)
-      .concat(Object.values(DYN))
-      .filter((t) => !hide.has(t.name))
+      .concat(preset ? [] : Object.values(DYN))
+      .filter((t) => !hide.has(t.name) && (!preset || preset(t)))
       .map((t) => ({ name: t.name, description: t.description, parameters: t.parameters }));
   }
 
@@ -608,5 +645,5 @@
     return { text: clip(out, max), files: [] };
   }
 
-  global.MiaTools = { projectRules, projectMap, preview, lineDiff, diffText, codeCheck, undoPlan, undoApply, applyScope, applyBranch, syntaxError, ocrImages, definitions, connectorWeb, get, needsConfirm, describe, run, whoami, needZip, setMcpTools, clearMcp, count: () => Object.keys(TOOLS).length };
+  global.MiaTools = { projectRules, projectMap, preview, lineDiff, diffText, codeCheck, undoPlan, undoApply, applyScope, applyBranch, syntaxError, ocrImages, definitions, presetAllows, connectorWeb, get, needsConfirm, describe, run, whoami, needZip, setMcpTools, clearMcp, count: () => Object.keys(TOOLS).length };
 })(window);

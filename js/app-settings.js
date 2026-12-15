@@ -268,6 +268,8 @@
     $('#theme').value = settings.theme;
     $('#autoFallback').checked = settings.autoFallback !== false;
     $('#agentEnabled').checked = !!settings.agentEnabled;
+    $('#toolPreset').value = settings.toolPreset || 'tutti';
+    $('#autoReview').checked = !!settings.autoReview;
     $('#agentFields').hidden = !settings.agentEnabled;
     $('#imageModel').value = settings.imageModel || '';
     $('#imageProvider').value = settings.imageProvider || 'auto';
@@ -279,7 +281,9 @@
     $('#showSpeed').checked = settings.showSpeed !== false;
     $('#githubNewChatRepo').checked = !!settings.githubNewChatRepo;
     renderSpeedStats();
+    renderErrorLog();
     $('#autoResume').checked = settings.autoResume !== false;
+    $('#notifications').checked = settings.notifications !== false;
     renderFallbacks();
     $('#githubWorkBranch').value = settings.githubWorkBranch || 'mia-lavoro';
     $('#nvidiaImageModel').value = settings.nvidiaImageModel || 'flux.1-schnell';
@@ -326,6 +330,8 @@
     settings.theme = $('#theme').value;
     settings.autoFallback = $('#autoFallback').checked;
     settings.agentEnabled = $('#agentEnabled').checked;
+    settings.toolPreset = $('#toolPreset').value;
+    settings.autoReview = $('#autoReview').checked;
     settings.imageModel = $('#imageModel').value.trim() || DEFAULT_SETTINGS.imageModel;
     settings.imageProvider = $('#imageProvider').value || 'auto';
     settings.githubScope = $('#githubScope').checked;
@@ -337,6 +343,7 @@
     settings.githubNewChatRepo = $('#githubNewChatRepo').checked;
     if (speedWas !== settings.showSpeed) setTimeout(renderMessages, 0); // l'etichetta sotto i messaggi cambia subito
     settings.autoResume = $('#autoResume').checked;
+    settings.notifications = $('#notifications').checked;
     settings.githubWorkBranch = $('#githubWorkBranch').value.trim() || 'mia-lavoro';
     settings.nvidiaImageModel = $('#nvidiaImageModel').value || 'flux.1-schnell';
     settings.searchProvider = $('#searchProvider').value;
@@ -535,11 +542,16 @@
       updated: finiteNum(c.updated) || finiteNum(c.created) || Date.now(),
       messages: []
     };
+    if (c.workMemory && typeof c.workMemory === 'object') {
+      const arr = (a) => (Array.isArray(a) ? a.slice(0, 20).map((x) => str(x, 300)) : []);
+      out.workMemory = { goal: str(c.workMemory.goal, 300), facts: arr(c.workMemory.facts), decisions: arr(c.workMemory.decisions), next: arr(c.workMemory.next), updated: finiteNum(c.workMemory.updated) };
+    }
     if (typeof c.repo === 'string' && /^[\w.-]+\/[\w.-]+$/.test(c.repo)) out.repo = c.repo; // il repository della chat
     for (const m of c.messages.slice(0, 2000)) {
       if (!m || typeof m !== 'object' || !['user', 'assistant', 'tool'].includes(m.role)) continue;
       const n = { role: m.role, content: str(m.content, 300000) };
       if (m.error) n.error = true;
+      if (m.appGate) n.appGate = true; // messaggio del cancello di verifica, non una richiesta dell'utente
       if (m.model) n.model = str(m.model, 120);
       if (m.usage && typeof m.usage === 'object') n.usage = { key: str(m.usage.key, 120), in: finiteNum(m.usage.in), out: finiteNum(m.usage.out), est: !!m.usage.est };
       if (m.context) n.context = str(m.context, 20000);
@@ -626,6 +638,85 @@
     );
   }
 
-    return { restoreSections, showVersion, bindFallbacks, openPicker, closePicker, editMessage, openDrawer, closeDrawer, fillProviderFields, openSettings, saveProviderFields, closeSettings, syncSearchFields, renderMcpList, renderModelResults, loadModels, exportChats, cleanConversation, importChats };
+  // ─── Registro errori dell'agente e lezioni proposte ───────
+  function renderErrorLog() {
+    const ul = $('#errorLog');
+    if (!ul) return;
+    ul.innerHTML = '';
+    const log = Array.isArray(settings.errorLog) ? settings.errorLog : [];
+    if (!log.length) {
+      const li = document.createElement('li');
+      li.textContent = 'Nessun errore registrato.';
+      ul.appendChild(li);
+      return;
+    }
+    log.slice(0, 10).forEach((e) => {
+      const li = document.createElement('li');
+      li.textContent = e.count + '× ' + e.tool + ' — ' + e.error;
+      ul.appendChild(li);
+    });
+  }
+  /** Prepara una lezione dagli errori più frequenti: la approva l'utente, non entra da sola in MIA.md. */
+  async function proposeLesson() {
+    const log = (Array.isArray(settings.errorLog) ? settings.errorLog : []).filter((e) => e.count >= 2);
+    if (!log.length) return toast('Nessun errore ripetuto: niente lezione da proporre per ora');
+    const lines = log.slice(0, 5).map((e) => '- Con ' + e.tool + ' è successo ' + e.count + ' volte: «' + e.error + '». Prima di riprovare, controlla la causa e cambia strada.');
+    const text = 'Lezioni dagli errori di Mia (da approvare prima di aggiungerle a MIA.md):\n' + lines.join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('Lezione copiata: incollala in chat e chiedi a Mia di aggiungerla a MIA.md');
+    } catch (_) {
+      await Files.shareBlob(new Blob([text], { type: 'text/plain' }), 'lezione-mia.txt', 'text/plain');
+    }
+  }
+  function clearErrorLog() {
+    settings.errorLog = [];
+    save(LS_SETTINGS, settings);
+    renderErrorLog();
+    toast('Registro errori svuotato');
+  }
+
+  // ─── Salute di chiavi e modelli ───────────────────────────
+  /** Prova le chiavi configurate con l'elenco modelli (nessun messaggio, nessun credito di chat). */
+  async function testKeys() {
+    saveProviderFields();
+    const ul = $('#keyHealth');
+    const btn = $('#testKeys');
+    if (!ul || !btn) return;
+    ul.innerHTML = '';
+    btn.disabled = true;
+    const rows = [];
+    Object.keys(P.PRESETS).forEach((id) => {
+      const preset = P.PRESETS[id];
+      const prof = profile(id);
+      if (preset.needsKey && !prof.apiKey) return;
+      if (id === 'custom' && !prof.apiKey) return; // personalizzato: solo se l'utente ha messo una chiave
+      const li = document.createElement('li');
+      li.textContent = '⏳ ' + preset.label + ' — prova in corso…';
+      ul.appendChild(li);
+      rows.push({ id, preset, prof, li });
+    });
+    if (!rows.length) {
+      const li = document.createElement('li');
+      li.textContent = 'Nessuna chiave inserita: aggiungi almeno una chiave API qui sopra.';
+      ul.appendChild(li);
+      btn.disabled = false;
+      return;
+    }
+    for (const r of rows) {
+      try {
+        const models = await P.listModels(Object.assign({ provider: r.id }, r.prof));
+        const chosen = r.prof.model;
+        const has = chosen && models.some((m) => m.id === chosen);
+        r.li.textContent = '✅ ' + r.preset.label + ' — chiave ok, ' + models.length + ' modelli' +
+          (chosen ? (has ? ', «' + chosen + '» presente' : ', ⚠️ «' + chosen + '» NON nell\'elenco') : ', nessun modello scelto');
+      } catch (e) {
+        r.li.textContent = '❌ ' + r.preset.label + ' — ' + P.friendlyError(e, r.preset.label);
+      }
+    }
+    btn.disabled = false;
+  }
+
+    return { renderErrorLog, proposeLesson, clearErrorLog, testKeys, restoreSections, showVersion, bindFallbacks, openPicker, closePicker, editMessage, openDrawer, closeDrawer, fillProviderFields, openSettings, saveProviderFields, closeSettings, syncSearchFields, renderMcpList, renderModelResults, loadModels, exportChats, cleanConversation, importChats };
   };
 })(window);

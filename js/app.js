@@ -37,7 +37,11 @@
     showSpeed: true, // mostra il tempo di ogni risposta sotto il messaggio
     speedStats: {}, // { 'provider|modello': { n, ms, words, first, sn } } — velocità misurate
     autoResume: true, // riprende da sola dopo una connessione caduta o un'app chiusa durante un lavoro
+    notifications: true, // notifica quando un lavoro lungo finisce o aspetta una conferma
     autoFallback: true, // se il modello è occupato, prova da solo gli altri dell'elenco
+    toolPreset: 'tutti', // preset strumenti: tutti | lettura | github | file
+    errorLog: [], // registro locale degli errori dell'agente [{tool, error, count, last}]
+    autoReview: false, // un secondo modello (di ripiego) rivede da solo le modifiche rischiose nella conferma // preset strumenti: tutti | lettura | github | file
     agentEnabled: false, // modalità agente: il modello può usare gli strumenti (GitHub, web, note, file, codice)
     githubToken: '',
     githubRepo: '', // repository predefinito (Impostazioni → GitHub); ogni chat ha poi il suo (c.repo)
@@ -424,7 +428,7 @@
       MAX_HISTORY_HARD, KEEP_TOOL_RESULTS, PIN_USER_MESSAGES, save, toast, current, profile,
       isConfigured, modelLabel, chatConfig, chatRepo, workBranch, uid, readState, addFavorite, setBusy,
       persistConvs, renderMessages, renderConvList, scrollToBottom, preloadMap, searchChats,
-      recordSpeed, recordUsage, resumeCount, scheduleResume, taskStart, shareDoc, shareText,
+      recordSpeed, recordUsage, resumeCount, scheduleResume, taskStart, shareDoc, shareText, notifyUser,
       getToolCtl: () => toolCtl, setToolCtl: (v) => (toolCtl = v),
       getReviewCtx: () => reviewCtx, setReviewCtx: (v) => (reviewCtx = v)
     });
@@ -527,6 +531,26 @@
     applyAwake();
   }
 
+  // ─── Notifiche (lavoro finito / conferma in attesa) ───────
+  // Android: plugin LocalNotifications; web: Notification API solo se il permesso
+  // è già stato concesso. In ogni altro caso silenzio: mai bloccare il lavoro.
+  let notifySeq = 0;
+  async function notifyUser(title, body) {
+    if (settings.notifications === false) return;
+    try {
+      const native = nativePlugin('LocalNotifications');
+      if (native && native.schedule) {
+        if (native.requestPermissions) {
+          const perm = await native.requestPermissions();
+          if (perm && perm.display && perm.display !== 'granted') return;
+        }
+        await native.schedule({ notifications: [{ id: (Date.now() % 100000) + (++notifySeq), title, body }] });
+        return;
+      }
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') new Notification(title, { body });
+    } catch (_) {}
+  }
+
   // ─── Ripresa automatica dopo un'interruzione ──────────────
   let resumeTimer = 0;
 
@@ -621,7 +645,7 @@
     let any = -1;
     for (let i = index - 1; i >= 0; i--) {
       const m = c.messages[i];
-      if (m.role !== 'user') continue;
+      if (m.role !== 'user' || m.appGate) continue; // il messaggio del cancello di verifica non è una nuova richiesta
       if (any < 0) any = i;
       if (String(m.content || '').trim().length >= 40) return i;
     }
@@ -874,7 +898,7 @@
   let pickerMode = 'switch'; // 'switch' = cambia modello attivo, 'retry' = rigenera l'ultima risposta
   const { restoreSections, showVersion, bindFallbacks, openPicker, closePicker, editMessage,
     openDrawer, closeDrawer, fillProviderFields, openSettings, saveProviderFields,
-    closeSettings, syncSearchFields, renderMcpList, renderModelResults, loadModels,
+    closeSettings, syncSearchFields, renderMcpList, renderModelResults, loadModels, testKeys, renderErrorLog, proposeLesson, clearErrorLog,
     exportChats, cleanConversation, importChats } = window.MiaAppSettings({
       $, P, Tools, Files, Mcp, settings, DEFAULT_SETTINGS, LS_SETTINGS, MAX_FALLBACKS, save, toast,
       current, persistConvs, profile, isConfigured, addFavorite, applyTheme, autoGrow, keepAwake,
@@ -1058,6 +1082,9 @@
       k.type = k.type === 'password' ? 'text' : 'password';
     });
     $('#loadModels').addEventListener('click', loadModels);
+    $('#testKeys').addEventListener('click', testKeys);
+    $('#errorLesson').addEventListener('click', proposeLesson);
+    $('#errorClear').addEventListener('click', clearErrorLog);
     $('#modelSearch').addEventListener('input', renderModelResults);
     $('#onlyFree').addEventListener('change', renderModelResults);
     $('#modelResults').addEventListener('click', (e) => {

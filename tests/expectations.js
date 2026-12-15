@@ -399,5 +399,40 @@ module.exports = {
     /rosso = true \| riga del test fallito con run_id = true \| invito a leggere l'errore = true/, /verde = true/, /in corso = true/, /stato classico fallito = true/, /nessun controllo = true/,
     /rosso → rifiutata = true \| nessuna unione = true/, /in corso → rifiutata = true/, /conflitti → rifiutata = true/, /bozza → rifiutata = true/, /già unita = true/,
     /verde → unita = true \| solo il commit controllato \(sha\) = true/, /senza controlli → unita con avviso = true/, /lo strumento dice che legge i controlli e blocca l'unione = true/, /^ERRORS \[\]/m
+  ],
+  '45-salute-chiavi.js': [
+    /salute chiavi: ✅ Groq — chiave ok, 2 modelli, «llama-3\.3-70b-versatile» presente \| ❌ Mistral AI/,
+    /solo elenchi modelli, nessun messaggio: groq \/openai\/v1\/models, mistral \/v1\/models \| chat = false/,
+    /pulsante riattivato: true/, /^ERRORS \[\]/m
+  ],
+  '46-notifiche.js': [
+    /notifica conferma: Mia AI aspetta una conferma/,
+    /notifica fine lavoro: Mia AI ha finito il lavoro/,
+    /notifiche spente, nessuna nuova: 0/, /^ERRORS \[\]/m
+  ],
+  '47-criteri-verifica.js': [
+    /cancello rimanda a verificare: true/,
+    /nessun avviso finale dopo la verifica: true/,
+    /avviso verifiche mancanti: true/, /^ERRORS \[\]/m
+  ],
+  '48-memoria-lavoro.js': [
+    /memoria salvata nella chat: true/,
+    /memoria reiniettata: true/, /^ERRORS \[\]/m
+  ],
+  '49-preset-strumenti.js': [
+    /preset lettura: scritture non offerte = true \| letture offerte = true/,
+    /scrittura rifiutata dall app: true/,
+    /nessuna conferma mostrata: true/, /^ERRORS \[\]/m
+  ],
+  '50-revisore-automatico.js': [
+    /revisione automatica mostrata: 🤖 Revisione automatica \(Groq · llama-3\.3-70b-versatile\) \| ATTENZIONE/,
+    /al revisore è arrivata la modifica: true/,
+    /rifiuto con parere passato al modello: true/, /^ERRORS \[\]/m
+  ],
+  '51-registro-errori.js': [
+    /errore registrato due volte: true/,
+    /registro nelle impostazioni: true/,
+    /lezione proposta copiata: true/,
+    /registro svuotato: true/, /^ERRORS \[\]/m
   ]
 };
