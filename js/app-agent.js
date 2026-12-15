@@ -10,7 +10,7 @@
   'use strict';
 
   global.MiaAppAgent = function (api) {
-    const { $,P,MD,Tools,Files,Mcp,settings,LS_SETTINGS,MAX_FALLBACKS,MAX_HISTORY,MAX_HISTORY_HARD,KEEP_TOOL_RESULTS,PIN_USER_MESSAGES,save,toast,current,profile,isConfigured,modelLabel,chatConfig,chatRepo,workBranch,uid,readState,addFavorite,setBusy,persistConvs,renderMessages,renderConvList,scrollToBottom,preloadMap,searchChats,recordSpeed,recordUsage,resumeCount,scheduleResume,taskStart,shareDoc,shareText,notifyUser } = api;
+    const { $,P,MD,Tools,Files,Mcp,settings,LS_SETTINGS,MAX_FALLBACKS,MAX_HISTORY,MAX_HISTORY_HARD,KEEP_TOOL_RESULTS,PIN_USER_MESSAGES,save,toast,current,profile,isConfigured,modelLabel,chatConfig,chatRepo,workBranch,uid,readState,addFavorite,setBusy,persistConvs,renderMessages,renderConvList,scrollToBottom,preloadMap,searchChats,recordSpeed,recordUsage,taskCostText,resumeCount,scheduleResume,taskStart,shareDoc,shareText,notifyUser } = api;
 
   // ─── Modalità agente ──────────────────────────────────────
   const maxSteps = () => Math.min(100, Math.max(3, Math.floor(Number(settings.maxSteps)) || 15));
@@ -144,6 +144,15 @@
       } catch (_) {}
       if (map) t += '\n\nMAPPA DEL PROGETTO (dati preparati dall\'app dal branch principale; per i dettagli usa github_outline, poi leggi solo la parte che serve):\n' + map;
     }
+    // lezioni approvate dall'utente: quelle del repository della chat + le globali
+    const lessons = settings.lessons && typeof settings.lessons === 'object' ? settings.lessons : {};
+    const approved = [...(Array.isArray(lessons['']) ? lessons[''] : []),
+      ...(chatRepo() && Array.isArray(lessons[chatRepo()]) ? lessons[chatRepo()] : [])]
+      .map((l) => String((l && l.text) || '').slice(0, 300)).filter(Boolean).slice(0, 20);
+    if (approved.length)
+      t += '\n\nREGOLE APPROVATE DALL\'UTENTE (lezioni dagli errori passati, approvate da lui per ' +
+        (chatRepo() ? 'il repository «' + chatRepo() + '»' : 'tutti i repository') + ': seguile):\n' +
+        approved.map((x) => '- ' + x).join('\n');
     const wm = current() && current().workMemory;
     if (wm && (wm.goal || (wm.facts || []).length || (wm.decisions || []).length || (wm.next || []).length)) {
       const list = (a) => (Array.isArray(a) ? a.slice(0, 20).map((x) => '- ' + String(x).slice(0, 300)).join('\n') : '');
@@ -877,6 +886,15 @@
       }
     } finally {
       if (frame) cancelAnimationFrame(frame);
+      // costo del compito: solo lavori con strumenti (o lunghi), mai risposte semplici
+      if (agent && !c.stopped && tStart >= 0) {
+        const slice = c.messages.slice(tStart);
+        if (slice.some((m) => m.role === 'tool') || Date.now() - tRun >= 30000) {
+          const last = [...slice].reverse().find((m) => m.role === 'assistant' && !m.error && m.content);
+          const txt = last && taskCostText(slice);
+          if (last && txt) last.taskCostText = txt;
+        }
+      }
       if (api.getToolCtl() === ctl) api.setToolCtl(null);
       if (activeRun === run) activeRun = null;
       if (confirmResolve) answerConfirm(false);

@@ -2,18 +2,28 @@
 
 Serve a misurare come si comporta l'agente con i modelli che usi davvero. I compiti si eseguono **in app, a mano**, anche a pezzi in giorni diversi; qui segni esito, modello e data. Nessun credito viene consumato da questa scheda: li consumano le richieste che fai in app, come sempre.
 
+## Come iniziare in 5 minuti
+
+Non serve farli tutti in una volta: anche 3–4 compiti alla volta, in giorni diversi, vanno bene. La prima misura completa è la **misura di partenza** con cui confrontare i cambi di modello o di istruzioni.
+
+1. **Prepara (1 minuto).** In Mia attiva la **modalità agente** e scegli il modello che vuoi misurare: è quello che segnerai nei risultati. Se cambi modello a metà serie, la misura non è più confrontabile: meglio finire la serie con lo stesso.
+2. **Repository di prova.** Per i compiti GitHub usa un repository tuo di prova, dove una modifica sbagliata non fa danni (per esempio una copia o un repository creato apposta, con un `README.md` e qualche file di codice): selezionalo nel riquadro 📁 della chat. Lascia attivo il **branch di lavoro** (`mia-lavoro`), così le modifiche non toccano il branch principale e puoi buttarle via. Per i soli compiti di lettura va bene anche questo repository (`mia-ai-app`). Per calcolo, grafico, ricerca web, Excel, PDF, note e memoria non serve nessun repository: lascia «nessun repository».
+3. **Una chat nuova per compito.** Tocca «Nuova chat», seleziona il repository di prova se serve, e incolla la **richiesta** del compito così com'è. Se Mia chiede conferme, rispondi come faresti normalmente: anche quello fa parte della prova.
+4. **Segna subito l'esito.** Controlla il **criterio di successo**: è riuscito (`ok`) solo se è vero tutto, verifica compresa; altrimenti `ko`, con una nota breve su cosa è andato storto. Compila la riga del compito in `tests/compiti-prova-risultati.json` (data, modello, esito, note) oppure la tabella in fondo a questa scheda. I compiti non provati restano con l'esito vuoto.
+5. **Manda i risultati a Muse per il punteggio.** Incolla in chat il contenuto di `compiti-prova-risultati.json` (o la tabella compilata) e scrivi «ecco i risultati dei compiti di prova»: Muse calcola il punteggio con `node tests/valuta-compiti.js tests/compiti-prova-risultati.json`, lo confronta con la misura di partenza e ti dice cosa è migliorato o peggiorato. Se hai il repository sul computer puoi lanciarlo anche tu con lo stesso comando.
+
 ## Come si usa
 
 1. Apri una chat nuova in Mia, con il repository di prova selezionato se il compito lo richiede.
 2. Incolla la **richiesta** del compito così com'è.
 3. Controlla il **criterio di successo**: è riuscito solo se è vero tutto, verifica compresa.
-4. Segna nella tabella in fondo: data, modello usato, esito (✅/❌) e una nota breve se è andato storto.
-5. Quando vuoi il punteggio, copia gli esiti in un file `risultati.json` nel formato sotto e lancia `node tests/valuta-compiti.js risultati.json`.
+4. Segna l'esito in `tests/compiti-prova-risultati.json` (già pronto, con i 20 compiti e i campi vuoti) oppure nella tabella in fondo: data, modello usato, esito e una nota breve se è andato storto.
+5. Quando vuoi il punteggio, lancia `node tests/valuta-compiti.js tests/compiti-prova-risultati.json` o manda il file a Muse come detto sopra.
 
-Formato di `risultati.json` (un oggetto per compito provato):
+Formato di `compiti-prova-risultati.json` (un oggetto per compito; esito vuoto = non provato):
 
 ```json
-{ "leggi-file": { "ok": true, "nota": "Gemini, 2026-12-16" } }
+{ "leggi-file": { "data": "2026-12-16", "modello": "Gemini", "esito": "ok", "note": "" } }
 ```
 
 La prima volta che li provi tutti, il punteggio è la **misura di partenza**: i miglioramenti successivi si confrontano con quella.

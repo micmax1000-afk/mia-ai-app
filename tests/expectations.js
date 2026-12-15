@@ -452,5 +452,37 @@ module.exports = {
     /sezione Stato presente = true/, /chiavi elencate = true/,
     /modelli in pausa riga = true/, /registro errori = true/,
     /consumo del mese = true/, /^ERRORS \[\]/m
+  ],
+  '55-lezioni-approvate.js': [
+    /prima dell approvazione, regole nel prompt = false/,
+    /lezioni vuote all inizio = true/,
+    /lezione salvata per il repository = true/,
+    /lezione mostrata nelle impostazioni = true/,
+    /pulsante segnato approvato = true/,
+    /dopo l approvazione, regole nel prompt = true/,
+    /lezione cancellata = true \| elenco vuoto = true/, /^ERRORS \[\]/m
+  ],
+  '56-costo-compito.js': [
+    /risposta semplice senza riga costo = true/,
+    /riga costo con prezzo = Compito: 3,2k token \(2,4k→800\) · costo stimato \$0,0040/,
+    /costo salvato nella chat = true/,
+    /riga costo senza prezzo = Compito: 3,2k token \(2,4k→800\) \| nessun dollaro = true/,
+    /^ERRORS \[\]/m
+  ],
+  '57-ricerca-chat-evidenzia.js': [
+    /trovata dal testo = Ricetta lasagne/,
+    /anteprima con evidenziazione = true/,
+    /titolo evidenziato = true/,
+    /nessun elemento iniettato = true/,
+    /tocco apre la chat = true/, /^ERRORS \[\]/m
+  ],
+  '58-chat-fissate-archiviate.js': [
+    /dopo fissa = \[📌 Fissate\] \| Chat vecchia/,
+    /dopo archivia = \[📌 Fissate\] \| Chat vecchia \| \[Oggi\] \| Chat nuova \| \[🗄 Archiviate\] \| Chat media/,
+    /flag salvati = true/,
+    /archiviata trovata in ricerca = true/,
+    /nessuna sezione speciale = true/,
+    /dopo importazione = \[📌 Fissate\] \| Chat importata fissata/,
+    /flag importati conservati = true/, /^ERRORS \[\]/m
   ]
 };

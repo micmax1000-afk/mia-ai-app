@@ -3,7 +3,9 @@
  * migliora o peggiora nei compiti veri del proprietario.
  * Uso:
  *   node tests/valuta-compiti.js                → controlla che il set sia valido e lo elenca
- *   node tests/valuta-compiti.js risultati.json → punteggio da un file {"id": {"ok": true, "nota": "..."}}
+ *   node tests/valuta-compiti.js tests/compiti-prova-risultati.json
+ *       → punteggio dal file risultati {"id": {"data": "", "modello": "", "esito": "ok|ko", "note": ""}}
+ *         (esito vuoto = non provato; accettato anche il vecchio formato {"ok": true, "nota": "..."})
  * I compiti si eseguono a mano in app (o con i test e2e simulati); questo
  * script non chiama nessun servizio e non consuma crediti. */
 'use strict';
@@ -26,12 +28,27 @@ if (!file) {
   process.exit(0);
 }
 const results = JSON.parse(fs.readFileSync(file, 'utf8'));
+Object.keys(results).forEach((id) => {
+  if (!id.startsWith('_') && !ids.has(id)) console.log('  ⚠️ id sconosciuto nei risultati (ignorato):', id);
+});
+/** Esito di un compito: true riuscito, false fallito, null non provato (esito vuoto o assente). */
+function esito(r) {
+  if (!r || typeof r !== 'object') return null;
+  if (typeof r.ok === 'boolean') return r.ok; // vecchio formato
+  const e = String(r.esito == null ? '' : r.esito).trim().toLowerCase();
+  if (!e) return null;
+  if (['ok', '✅', 'riuscito', 'si', 'sì', 'true'].includes(e)) return true;
+  if (['ko', '❌', 'fallito', 'no', 'false'].includes(e)) return false;
+  throw new Error('esito non capito «' + r.esito + '»: scrivi ok oppure ko (vuoto = non provato)');
+}
 let ok = 0, done = 0;
 for (const t of tasks) {
   const r = results[t.id];
-  if (!r) { console.log('  ·', t.id, 'non provato'); continue; }
+  const e = esito(r);
+  if (e === null) { console.log('  ·', t.id, 'non provato'); continue; }
   done++;
-  if (r.ok) ok++;
-  console.log(r.ok ? '  ✅' : '  ❌', t.id, r.nota ? '— ' + r.nota : '');
+  if (e) ok++;
+  const extra = [r.data, r.modello, r.note || r.nota].filter(Boolean).join(' · ');
+  console.log(e ? '  ✅' : '  ❌', t.id, extra ? '— ' + extra : '');
 }
 console.log('punteggio:', ok + '/' + done, 'compiti provati (' + tasks.length + ' nel set)');

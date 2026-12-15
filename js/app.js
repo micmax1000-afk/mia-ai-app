@@ -41,6 +41,7 @@
     autoFallback: true, // se il modello è occupato, prova da solo gli altri dell'elenco
     toolPreset: 'tutti', // preset strumenti: tutti | lettura | github | file
     errorLog: [], // registro locale degli errori dell'agente [{tool, error, count, last}]
+    lessons: {}, // lezioni approvate dall'utente: { 'owner/repo': [{text, tool, created}], '': [globali] }
     autoReview: false, // un secondo modello (di ripiego) rivede da solo le modifiche rischiose nella conferma // preset strumenti: tutti | lettura | github | file
     agentEnabled: false, // modalità agente: il modello può usare gli strumenti (GitHub, web, note, file, codice)
     githubToken: '',
@@ -80,84 +81,18 @@
     try {
       // con l'archivio sicuro attivo le impostazioni salvate in locale non
       // contengono segreti: chiavi e token stanno solo nel Keystore Android
-      const v = key === LS_SETTINGS && secureReady ? stripSecrets(value) : value;
+      const v = key === LS_SETTINGS && secretsReady() ? secretsImpl.stripSecrets(value) : value;
       localStorage.setItem(key, JSON.stringify(v));
-      if (key === LS_SETTINGS && secureReady) secureWrite(collectSecrets(value));
+      if (key === LS_SETTINGS && secretsReady()) secretsImpl.secureWrite(secretsImpl.collectSecrets(value));
     } catch (_) {
       toast('Memoria piena: elimina qualche chat.');
     }
   }
 
-  // ─── Segreti nell'archivio sicuro Android (@aparajita/capacitor-secure-storage) ───
-  // Su Android chiavi API, token GitHub, chiave di ricerca e token MCP stanno
-  // cifrati con chiave del Keystore; in localStorage resta tutto il resto.
-  // Su web (o senza plugin) nulla cambia. Migrazione automatica al primo avvio.
-  let secureReady = false;
-  function securePlugin() {
-    const cap = window.Capacitor;
-    if (!cap || !cap.isNativePlatform || !cap.isNativePlatform()) return null;
-    return (cap.Plugins && cap.Plugins.SecureStorage) || null;
-  }
-  function collectSecrets(s) {
-    const keys = {};
-    Object.entries((s && s.profiles) || {}).forEach(([id, pr]) => { if (pr && pr.apiKey) keys[id] = pr.apiKey; });
-    const mcp = {};
-    ((s && s.mcpServers) || []).forEach((srv) => { if (srv && srv.id && srv.token) mcp[srv.id] = srv.token; });
-    return { keys, githubToken: (s && s.githubToken) || '', searchKey: (s && s.searchKey) || '', mcp };
-  }
-  function hasSecrets(sec) {
-    return !!(sec && (Object.keys(sec.keys || {}).length || sec.githubToken || sec.searchKey || Object.keys(sec.mcp || {}).length));
-  }
-  function stripSecrets(s) {
-    const c = JSON.parse(JSON.stringify(s || {}));
-    Object.values(c.profiles || {}).forEach((pr) => { if (pr) delete pr.apiKey; });
-    c.githubToken = '';
-    c.searchKey = '';
-    (c.mcpServers || []).forEach((srv) => { if (srv) srv.token = ''; });
-    return c;
-  }
-  function applySecrets(s, sec) {
-    if (!sec) return;
-    Object.entries(sec.keys || {}).forEach(([id, k]) => {
-      s.profiles[id] = Object.assign({}, s.profiles[id], { apiKey: k });
-    });
-    if (sec.githubToken) s.githubToken = sec.githubToken;
-    if (sec.searchKey) s.searchKey = sec.searchKey;
-    (s.mcpServers || []).forEach((srv) => { if (srv && sec.mcp && sec.mcp[srv.id]) srv.token = sec.mcp[srv.id]; });
-  }
-  async function secureWrite(sec) {
-    const plugin = securePlugin();
-    if (!plugin) return;
-    try {
-      await plugin.internalSetItem({ prefixedKey: 'capacitor-storage_miaai_secrets', data: JSON.stringify(sec), sync: false });
-    } catch (_) {
-      toast('Archivio sicuro non disponibile: chiavi non salvate lì');
-    }
-  }
-  async function initSecrets() {
-    const plugin = securePlugin();
-    if (!plugin) return; // web: tutto come prima
-    try {
-      const r = await plugin.internalGetItem({ prefixedKey: 'capacitor-storage_miaai_secrets', sync: false });
-      const stored = r && r.data ? JSON.parse(r.data) : null;
-      secureReady = true;
-      if (hasSecrets(stored)) {
-        applySecrets(settings, stored);
-      }
-      // in entrambi i casi riscrive in locale senza segreti (migrazione o pulizia)
-      save(LS_SETTINGS, settings);
-      if (typeof fillProviderFields === 'function') { try { fillProviderFields(); } catch (_) {} }
-      updateHeader();
-    } catch (_) {
-      secureReady = false; // plugin in errore: si resta su localStorage, niente si perde
-    }
-  }
-  // github-ui.js scrive le impostazioni da sé: passa da qui, così i segreti
-  // finiscono nell'archivio sicuro e non in locale
-  window.MiaPersistSettings = (partial) => {
-    Object.assign(settings, partial || {});
-    save(LS_SETTINGS, settings);
-  };
+  // ─── Segreti nell'archivio sicuro: js/app-secrets.js ───
+  // Chiamato più sotto (dopo settings): save() qui sopra lo inoltra.
+  function secretsReady() { return secretsImpl ? secretsImpl.isReady() : false; }
+  let secretsImpl = null;
 
   let settings = Object.assign({}, DEFAULT_SETTINGS, load(LS_SETTINGS, {}));
   if (!Array.isArray(settings.favorites)) settings.favorites = [];
@@ -167,6 +102,7 @@
   if (!settings.usageStats || typeof settings.usageStats !== 'object') settings.usageStats = {};
   if (!settings.speedStats || typeof settings.speedStats !== 'object' || Array.isArray(settings.speedStats)) settings.speedStats = {};
   if (!Array.isArray(settings.mcpServers)) settings.mcpServers = [];
+  if (!settings.lessons || typeof settings.lessons !== 'object' || Array.isArray(settings.lessons)) settings.lessons = {};
   if (settings.searchProvider === 'brave') settings.searchProvider = 'gemini'; // Brave Search non è più tra le scelte
   if (typeof settings.githubRepo !== 'string') settings.githubRepo = '';
   let conversations = load(LS_CONVS, []);
@@ -175,6 +111,19 @@
   });
   let currentId = load(LS_CURRENT, null);
   let busy = false;
+
+  secretsImpl = window.MiaAppSecrets({
+    LS_SETTINGS, save, toast, updateHeader, getSettings: () => settings,
+    fillProviderFields: () => fillProviderFields()
+  });
+  const initSecrets = secretsImpl.initSecrets;
+  // github-ui.js scrive le impostazioni da sé: passa da qui, così i segreti
+  // finiscono nell'archivio sicuro e non in locale
+  window.MiaPersistSettings = (partial) => {
+    Object.assign(settings, partial || {});
+    save(LS_SETTINGS, settings);
+  };
+
 
   // ─── Helper di stato: js/app-state.js ───
   const { profile, readState, workBranch, memoryPrompt, searchChats, chatConfig,
@@ -286,6 +235,7 @@
   // queste funzioni li inoltrano, così il giro agente può riceverli subito
   function recordSpeed() { return recordSpeedImpl.apply(null, arguments); }
   function recordUsage() { return recordUsageImpl.apply(null, arguments); }
+  function taskCostText() { return taskCostTextImpl.apply(null, arguments); }
   const resumeCount = {}; // riprese automatiche per chat (al massimo 3 di seguito)
 
   // ─── Giro agente: js/app-agent.js ───
@@ -297,13 +247,13 @@
       MAX_HISTORY_HARD, KEEP_TOOL_RESULTS, PIN_USER_MESSAGES, save, toast, current, profile,
       isConfigured, modelLabel, chatConfig, chatRepo, workBranch, uid, readState, addFavorite, setBusy,
       persistConvs, renderMessages, renderConvList, scrollToBottom, preloadMap, searchChats,
-      recordSpeed, recordUsage, resumeCount, scheduleResume, taskStart, shareDoc, shareText, notifyUser,
+      recordSpeed, recordUsage, taskCostText, resumeCount, scheduleResume, taskStart, shareDoc, shareText, notifyUser,
       getToolCtl: () => toolCtl, setToolCtl: (v) => (toolCtl = v),
       getReviewCtx: () => reviewCtx, setReviewCtx: (v) => (reviewCtx = v)
     });
 
   // ─── Statistiche velocità e consumo: js/app-stats.js ───
-  const { speedText: speedTextImpl, recordSpeed: recordSpeedImpl, renderSpeedStats, fmtTok: fmtTokImpl, recordUsage: recordUsageImpl, updateChatBar: updateChatBarImpl, bindRepoUsage } =
+  const { speedText: speedTextImpl, recordSpeed: recordSpeedImpl, renderSpeedStats, fmtTok: fmtTokImpl, recordUsage: recordUsageImpl, taskCostText: taskCostTextImpl, updateChatBar: updateChatBarImpl, bindRepoUsage } =
     window.MiaAppStats({ $, settings, save, toast, current, chatRepo, setChatRepo, openRepoSheet, loadRepoList, REPO_RE, LS_SETTINGS });
 
   // ─── Repository di ogni chat ──────────────────────────────
@@ -489,11 +439,11 @@
   const { restoreSections, showVersion, bindFallbacks, openPicker, closePicker, editMessage,
     openDrawer, closeDrawer, fillProviderFields, openSettings: openSettingsImpl, saveProviderFields,
     closeSettings, syncSearchFields, renderMcpList, renderModelResults, loadModels, testKeys, renderErrorLog, proposeLesson, clearErrorLog,
-    exportChats, cleanConversation: cleanConversationImpl, importChats, exportBackup, importBackup } = window.MiaAppSettings({
+    exportChats, cleanConversation: cleanConversationImpl, importChats, exportBackup, importBackup, approveLesson, deleteLesson } = window.MiaAppSettings({
       $, P, Tools, Files, Mcp, settings, DEFAULT_SETTINGS, LS_SETTINGS, MAX_FALLBACKS, save, toast,
       current, persistConvs, profile, isConfigured, addFavorite, applyTheme, autoGrow, keepAwake,
       maxSteps, workBranch, rememberRepo, renderConvList, renderMessages, renderPending,
-      renderSpeedStats, uid, updateHeader, nativePlugin, pausedModels,
+      renderSpeedStats, uid, updateHeader, nativePlugin, pausedModels, chatRepo,
       isBusy: () => busy, setPending: (v) => (pending = v),
       getPickerMode: () => pickerMode, setPickerMode: (v) => (pickerMode = v),
       getConversations: () => conversations, setConversations: (v) => (conversations = v),
@@ -569,7 +519,11 @@
     $('#convList').addEventListener('click', (e) => {
       const open = e.target.closest('[data-id]');
       const del = e.target.closest('[data-del]');
-      if (del) {
+      const pin = e.target.closest('[data-pin]'), arc = e.target.closest('[data-archive]');
+      if (pin || arc) {
+        const c = conversations.find((x) => x.id === (pin ? pin.dataset.pin : arc.dataset.archive));
+        if (c) { if (pin) c.pinned = !c.pinned; else c.archived = !c.archived; c.updated = Date.now(); persistConvs(); renderConvList(); }
+      } else if (del) {
         if (!confirm('Eliminare questa conversazione?')) return;
         if (del.dataset.del === currentId) {
           if (busy) stopAll();
@@ -656,6 +610,9 @@
     });
     $('#settings').addEventListener('click', (e) => {
       if (e.target.id === 'settings') closeSettings();
+      const ap = e.target.closest('[data-lesson-approve]'), dl = e.target.closest('[data-lesson-del]');
+      if (ap) approveLesson(Number(ap.dataset.lessonApprove));
+      else if (dl) deleteLesson(dl.dataset.lessonRepo || '', Number(dl.dataset.lessonDel));
     });
     $('#provider').addEventListener('change', () => {
       // salva i campi del provider precedente prima di cambiare
