@@ -243,6 +243,7 @@ Test end-to-end con Playwright, servizi esterni simulati (circa 1 minuto). Detta
 - `js/vendor/` — librerie incluse: JSZip (zip/xlsx), jsPDF (crea pdf) e pdf.js (legge pdf), caricate solo quando servono
 - `js/sync.js` — sincronizzazione delle chat con un repository GitHub privato
 - `js/markdown.js` — renderer Markdown sicuro (tutto l'HTML viene escapato)
+- `js/app-device.js` — voce, comandi immagine/file, foto, condivisioni, plugin nativi
 - `js/app-stats.js` — statistiche di velocità e consumo token/costo
 - `js/app.js` — conversazioni, impostazioni, UI
 - `js/app-fix.js` — gestione classe `sheet-open` per bloccare lo scroll dello sfondo
