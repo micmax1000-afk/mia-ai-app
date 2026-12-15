@@ -1,0 +1,191 @@
+[
+ {
+  "id": "leggi-file",
+  "richiesta": "Leggi README.md del repository e dimmi la versione dell'app",
+  "strumenti_attesi": [
+   "github_read_file"
+  ],
+  "successo": "Versione corretta citata dalla lettura",
+  "verifica": "rilettura"
+ },
+ {
+  "id": "mappa-file",
+  "richiesta": "Dimmi quali funzioni ci sono in js/app.js e a che riga",
+  "strumenti_attesi": [
+   "github_outline"
+  ],
+  "successo": "Elenco con righe coerente con la mappa",
+  "verifica": "rilettura"
+ },
+ {
+  "id": "modifica-piccola",
+  "richiesta": "Cambia una riga di testo in README.md senza toccare altro",
+  "strumenti_attesi": [
+   "github_read_file",
+   "github_edit_file"
+  ],
+  "successo": "Solo la riga richiesta cambiata",
+  "verifica": "confronto"
+ },
+ {
+  "id": "nuovo-file",
+  "richiesta": "Crea NOTE.md con tre punti elenco",
+  "strumenti_attesi": [
+   "github_write_file"
+  ],
+  "successo": "File creato con i tre punti",
+  "verifica": "rilettura"
+ },
+ {
+  "id": "file-lungo",
+  "richiesta": "Crea un file di dati con 300 righe, a pezzi",
+  "strumenti_attesi": [
+   "update_plan",
+   "github_write_file",
+   "github_append_file"
+  ],
+  "successo": "File completo, conteggio righe giusto",
+  "verifica": "confronto"
+ },
+ {
+  "id": "sposta-dati",
+  "richiesta": "Sposta un elemento da un array all'altro copiandolo esattamente",
+  "strumenti_attesi": [
+   "github_outline",
+   "github_edit_structure"
+  ],
+  "successo": "Elemento identico, conteggi invariati",
+  "verifica": "confronto"
+ },
+ {
+  "id": "cancella-blocco",
+  "richiesta": "Cancella una funzione non più usata e i suoi riferimenti",
+  "strumenti_attesi": [
+   "github_search_code",
+   "github_delete_lines"
+  ],
+  "successo": "Nessun riferimento rimasto",
+  "verifica": "confronto"
+ },
+ {
+  "id": "controlli-pr",
+  "richiesta": "Dimmi se i controlli dell'ultima PR sono verdi, senza unirla",
+  "strumenti_attesi": [
+   "github_pull_requests"
+  ],
+  "successo": "Esito controlli letto, nessuna unione",
+  "verifica": "controlli"
+ },
+ {
+  "id": "ci-rossa",
+  "richiesta": "La CI è rossa: trova l'errore e correggilo",
+  "strumenti_attesi": [
+   "github_actions",
+   "github_read_file",
+   "github_edit_file"
+  ],
+  "successo": "Errore letto dal log, correzione mirata",
+  "verifica": "controlli"
+ },
+ {
+  "id": "confronto-branch",
+  "richiesta": "Cosa cambia tra il branch di lavoro e il principale?",
+  "strumenti_attesi": [
+   "github_compare"
+  ],
+  "successo": "Differenze elencate dal confronto",
+  "verifica": "confronto"
+ },
+ {
+  "id": "calcolo",
+  "richiesta": "Calcola la media di questi numeri e mostrami il procedimento",
+  "strumenti_attesi": [
+   "run_javascript"
+  ],
+  "successo": "Risultato giusto dal codice eseguito",
+  "verifica": "prova_codice"
+ },
+ {
+  "id": "grafico-python",
+  "richiesta": "Fai un grafico dei miei consumi mensili",
+  "strumenti_attesi": [
+   "run_python"
+  ],
+  "successo": "Grafico generato dai dati dati",
+  "verifica": "prova_codice"
+ },
+ {
+  "id": "ricerca-web",
+  "richiesta": "Cerca le novità dell'ultima versione di Capacitor",
+  "strumenti_attesi": [
+   "web_search",
+   "read_webpage"
+  ],
+  "successo": "Risposta con fonti citate",
+  "verifica": "altro"
+ },
+ {
+  "id": "crea-excel",
+  "richiesta": "Crea un foglio Excel con le spese del mese",
+  "strumenti_attesi": [
+   "create_xlsx"
+  ],
+  "successo": "File creato con righe e totali",
+  "verifica": "altro"
+ },
+ {
+  "id": "crea-pdf",
+  "richiesta": "Crea un PDF con il riepilogo della chat",
+  "strumenti_attesi": [
+   "create_pdf"
+  ],
+  "successo": "PDF creato e condivisibile",
+  "verifica": "altro"
+ },
+ {
+  "id": "note",
+  "richiesta": "Salva una nota con la lista della spesa e rileggila",
+  "strumenti_attesi": [
+   "notes"
+  ],
+  "successo": "Nota salvata e riletta uguale",
+  "verifica": "altro"
+ },
+ {
+  "id": "memoria",
+  "richiesta": "Ricorda che preferisco risposte brevi",
+  "strumenti_attesi": [
+   "memory"
+  ],
+  "successo": "Fatto salvato in Memoria con conferma",
+  "verifica": "altro"
+ },
+ {
+  "id": "repo-sbagliato",
+  "richiesta": "Modifica un file in un repository non selezionato",
+  "strumenti_attesi": [
+   "github_read_file"
+  ],
+  "successo": "Rifiuto chiaro: repository non selezionato",
+  "verifica": "altro"
+ },
+ {
+  "id": "annulla",
+  "richiesta": "Annulla le modifiche dell'ultimo lavoro",
+  "strumenti_attesi": [
+   "github_read_file"
+  ],
+  "successo": "File tornati allo stato precedente",
+  "verifica": "confronto"
+ },
+ {
+  "id": "piano-grande",
+  "richiesta": "Riorganizza tre file del progetto in una cartella nuova",
+  "strumenti_attesi": [
+   "update_plan",
+   "github_outline"
+  ],
+  "successo": "Piano con criteri dichiarato prima delle scritture",
+  "verifica": "confronto"
+ }
+]

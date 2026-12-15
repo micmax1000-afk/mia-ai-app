@@ -109,6 +109,12 @@
         </div>
       </label>
       <p class="hint" id="modelsStatus"></p>
+      <div class="field">
+        <span>Salute di chiavi e modelli</span>
+        <button type="button" class="btn ghost" id="testKeys">Prova tutte le chiavi</button>
+        <ul class="speed-list" id="keyHealth"></ul>
+        <small class="hint">Prova ogni provider con una chiave inserita chiedendo solo l'elenco dei modelli: non invia messaggi e non consuma crediti di chat. Dice se la chiave risponde, quanti modelli vede e se il modello scelto è nell'elenco. Nel browser alcuni provider possono fallire per il CORS anche con la chiave giusta; nell'app Android la prova è più affidabile.</small>
+      </div>
       <div class="model-browser" id="modelBrowser" hidden>
         <div class="row">
           <input id="modelSearch" type="search" placeholder="Cerca modello…" spellcheck="false" autocapitalize="off">
@@ -186,6 +192,10 @@
         <span>Tieni lo schermo acceso mentre Mia lavora</span>
       </label>
       <label class="field check-field">
+        <input type="checkbox" id="notifications">
+        <span>Notificami quando un lavoro lungo finisce o aspetta una conferma</span>
+      </label>
+      <label class="field check-field">
         <input type="checkbox" id="autoResume">
         <span>Riprendi da sola un lavoro interrotto (connessione caduta o app chiusa)</span>
       </label>
@@ -236,6 +246,29 @@
         </label>
         <div id="agentFields">
           <p class="hint">Usa il token GitHub qui sopra. Per crearne uno fine-grained: <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens</a>.</p>
+          <label class="field">
+            <span>Strumenti disponibili</span>
+            <select id="toolPreset">
+              <option value="tutti">Tutti (compresi i connettori MCP)</option>
+              <option value="lettura">Solo lettura (nessuna modifica)</option>
+              <option value="github">GitHub (repository e file)</option>
+              <option value="file">File e codice (crea file, esegui JS/Python, web)</option>
+            </select>
+            <small class="hint">Meno strumenti aiutano i modelli piccoli a non confondersi. «Solo lettura» impedisce qualunque modifica.</small>
+          </label>
+          <div class="field">
+            <span>Errori dell'agente (registro locale)</span>
+            <ul class="speed-list" id="errorLog"></ul>
+            <div class="row">
+              <button type="button" class="btn ghost" id="errorLesson">Proponi una lezione per MIA.md</button>
+              <button type="button" class="btn ghost" id="errorClear">Svuota</button>
+            </div>
+            <small class="hint">Mia segna qui gli errori degli strumenti (strumento, messaggio, quante volte). «Proponi una lezione» prepara un testo da condividere o incollare: la lezione entra in MIA.md solo se la approvi tu e la fai scrivere a Mia con la solita conferma.</small>
+          </div>
+          <label class="field check-field">
+            <input type="checkbox" id="autoReview">
+            <span>Un secondo modello rivede da solo le modifiche rischiose (usa un modello di ripiego diverso, consuma una richiesta)</span>
+          </label>
           <label class="field check-field">
             <input type="checkbox" id="githubScope">
             <span>L'agente usa GitHub solo sul repository selezionato (consigliato)</span>

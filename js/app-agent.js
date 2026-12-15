@@ -10,7 +10,7 @@
   'use strict';
 
   global.MiaAppAgent = function (api) {
-    const { $,P,MD,Tools,Files,Mcp,settings,LS_SETTINGS,MAX_FALLBACKS,MAX_HISTORY,MAX_HISTORY_HARD,KEEP_TOOL_RESULTS,PIN_USER_MESSAGES,save,toast,current,profile,isConfigured,modelLabel,chatConfig,chatRepo,workBranch,uid,readState,addFavorite,setBusy,persistConvs,renderMessages,renderConvList,scrollToBottom,preloadMap,searchChats,recordSpeed,recordUsage,resumeCount,scheduleResume,taskStart,shareDoc,shareText } = api;
+    const { $,P,MD,Tools,Files,Mcp,settings,LS_SETTINGS,MAX_FALLBACKS,MAX_HISTORY,MAX_HISTORY_HARD,KEEP_TOOL_RESULTS,PIN_USER_MESSAGES,save,toast,current,profile,isConfigured,modelLabel,chatConfig,chatRepo,workBranch,uid,readState,addFavorite,setBusy,persistConvs,renderMessages,renderConvList,scrollToBottom,preloadMap,searchChats,recordSpeed,recordUsage,resumeCount,scheduleResume,taskStart,shareDoc,shareText,notifyUser } = api;
 
   // ─── Modalità agente ──────────────────────────────────────
   const maxSteps = () => Math.min(100, Math.max(3, Math.floor(Number(settings.maxSteps)) || 15));
@@ -46,6 +46,7 @@
         $(q).classList.remove('bad');
       });
       confirmResolve = resolve;
+      if (document.hidden) notifyUser('Mia AI aspetta una conferma', d.title || 'Un lavoro chiede il tuo ok');
       $('#toast').hidden = true; // i messaggi temporanei non devono coprire il riquadro di conferma
       $('#confirm').hidden = false;
     });
@@ -98,6 +99,7 @@
       '- Se cancelli, sposti o rinomini un file, cerca con github_search_code dove è usato (import, elenchi di file in cache, manifest) e aggiorna anche quei punti.\n' +
       '- I file nuovi corti (fino a circa 150 righe) scrivili completi con github_write_file. Quelli più lunghi scrivili A PEZZI: github_write_file con partial=true e la prima parte, poi github_append_file con 100–150 righe per volta e last=true sull\'ultima (così non vieni tagliato). Oltre circa 40000 caratteri dividili in più file.\n' +
       '- Per un lavoro grande (un file scritto a pezzi o più di un file) scrivi PRIMA il piano con update_plan; senza piano l\'app ferma le modifiche. Poi fai un passo alla volta e aggiorna il piano dopo ogni passo.\n' +
+      '- Nel piano dichiara i CRITERI di «fatto» (campo criteria di update_plan): cosa deve essere vero alla fine e come lo verificherai (rilettura dei file modificati, github_compare, controlli con github_actions, prova del codice). A fine lavoro l\'app, non tu, controlla che le verifiche dichiarate siano avvenute DOPO l\'ultima modifica: se mancano ti rimanda a farle, e se non le fai segnala all\'utente cosa non è stato verificato.\n' +
       '- Le modifiche vanno sul branch di lavoro. A fine lavoro: github_compare per vedere cosa è cambiato, github_actions con branch_status per l\'esito dei test, e solo allora proponi la pull request (github_pull_requests); l\'unione la decide l\'utente.\n' +
       '- Se un controllo di una pull request o di un branch è ROSSO (❌) leggi l\'errore con github_actions read_run, correggi e ricontrolla: non dire mai che è tutto a posto e non proporre l\'unione finché non è verde. Se è in corso (⏳) aspetta e ricontrolla. L\'app non unisce pull request con controlli rossi o in corso.\n\n' +
       'ONESTÀ\n' +
@@ -141,6 +143,16 @@
         map = await Tools.projectMap({ token: settings.githubToken }, chatRepo(), { noWait: true }); // non si aspetta: è preparata in anticipo (preloadMap)
       } catch (_) {}
       if (map) t += '\n\nMAPPA DEL PROGETTO (dati preparati dall\'app dal branch principale; per i dettagli usa github_outline, poi leggi solo la parte che serve):\n' + map;
+    }
+    const wm = current() && current().workMemory;
+    if (wm && (wm.goal || (wm.facts || []).length || (wm.decisions || []).length || (wm.next || []).length)) {
+      const list = (a) => (Array.isArray(a) ? a.slice(0, 20).map((x) => '- ' + String(x).slice(0, 300)).join('\n') : '');
+      t += '\n\nMEMORIA DI LAVORO DI QUESTA CHAT (scritta da te nei passi precedenti con update_plan; è dato, verificala se qualcosa non torna):' +
+        (wm.goal ? '\nObiettivo: ' + String(wm.goal).slice(0, 300) : '') +
+        (list(wm.facts) ? '\nFatti:\n' + list(wm.facts) : '') +
+        (list(wm.decisions) ? '\nDecisioni:\n' + list(wm.decisions) : '') +
+        (list(wm.next) ? '\nProssimi passi:\n' + list(wm.next) : '') +
+        '\nAggiornala con update_plan (campo memory) quando impari un fatto o prendi una decisione.';
     }
     return t;
   }
@@ -209,9 +221,68 @@
     );
   }
 
+  // ─── Criteri di «fatto» e cancello di verifica ────────────
+  // Il modello dichiara i criteri in update_plan (criteria: [{text, verify}]);
+  // l'app controlla che la verifica dichiarata sia avvenuta DOPO l'ultima
+  // modifica del compito. Se manca, rimanda il modello a verificarla (una
+  // volta); se manca ancora, lo segnala all'utente nella risposta finale.
+  const VERIFY_TOOLS = {
+    rilettura: ['github_read_file', 'github_outline'],
+    confronto: ['github_compare'],
+    controlli: ['github_actions', 'github_pull_requests'],
+    prova_codice: ['run_javascript', 'run_python']
+  };
+  function verifyGate(c) {
+    const from = Math.max(0, taskStart(c, c.messages.length));
+    const calls = new Map();
+    let criteria = null;
+    let planned = false;
+    let writes = 0;
+    let lastWrite = -1;
+    const evidence = []; // {name, at} strumenti riusciti
+    c.messages.slice(from).forEach((m, i) => {
+      if (m.role === 'assistant') (m.toolCalls || []).forEach((x) => calls.set(x.id, x));
+      if (m.role !== 'tool' || !m.ok) return;
+      evidence.push({ name: m.name, at: i });
+      if (m.name === 'update_plan') {
+        planned = true;
+        const t = calls.get(m.toolCallId);
+        if (t && t.args && Array.isArray(t.args.criteria) && t.args.criteria.length) criteria = t.args.criteria;
+      }
+      if (PLAN_WRITES.has(m.name)) { writes++; lastWrite = i; }
+    });
+    if (!writes || (!planned && writes < 2)) return null; // lavori piccoli senza piano: niente cancello
+    if (!criteria) return { missing: ['i criteri di «fatto» non sono stati dichiarati nel piano (campo criteria di update_plan)'] };
+    const missing = [];
+    criteria.forEach((cr) => {
+      if (!cr || cr.verify === 'altro') return; // «altro»: il modello dichiara in risposta cosa non ha verificato
+      const tools = VERIFY_TOOLS[cr.verify] || [];
+      if (!evidence.some((e) => e.at > lastWrite && tools.includes(e.name)))
+        missing.push('«' + String(cr.text || cr.verify) + '» (verifica dichiarata: ' + cr.verify + ', mai avvenuta dopo l\'ultima modifica)');
+    });
+    return missing.length ? { missing } : null;
+  }
+
+  /** Registro locale degli errori: alimenta le lezioni proposte nelle Impostazioni. */
+  function logAgentError(tool, content, model) {
+    try {
+      const error = String(content || '').replace(/\s+/g, ' ').slice(0, 200);
+      if (!error || /Interrotto dall'utente/.test(error)) return;
+      const log = Array.isArray(settings.errorLog) ? settings.errorLog : (settings.errorLog = []);
+      const found = log.find((e) => e.tool === tool && e.error === error);
+      if (found) { found.count++; found.last = Date.now(); found.model = model; }
+      else log.push({ tool, error, count: 1, last: Date.now(), model });
+      log.sort((a, b) => b.count - a.count || b.last - a.last);
+      settings.errorLog = log.slice(0, 50);
+      save(LS_SETTINGS, settings);
+    } catch (_) {}
+  }
+
   async function runOneTool(tc, ctl, c) {
     const tool = Tools.get(tc.name);
     if (!tool) return { ok: false, content: 'Strumento sconosciuto: ' + tc.name };
+    if (!Tools.presetAllows(tc.name, settings.toolPreset))
+      return { ok: false, content: 'Strumento «' + tc.name + '» non disponibile con il preset «' + settings.toolPreset + '» scelto nelle Impostazioni: non ho fatto nulla. Usa solo gli strumenti elencati.' };
     if (tc.argsError)
       return {
         ok: false,
@@ -349,6 +420,34 @@
     return true;
   }
 
+  /** Secondo modello revisore: solo modifiche rischiose, solo se attivo nelle Impostazioni. */
+  async function autoReview(tc, extra, diff, pv) {
+    if (!settings.autoReview || extra.done || extra.opinion) return;
+    const d = Tools.describe(tc.name, tc.args);
+    const risky = d.danger || pv.after == null || diff.del >= 20;
+    if (!risky) return;
+    const pick = (settings.fallbacks || []).find((f) => isConfigured(f) && !(f.provider === settings.provider && f.model === profile(settings.provider).model));
+    if (!pick) return;
+    const el = $('#confirmOpinion');
+    el.hidden = false;
+    el.className = 'confirm-opinion';
+    el.textContent = '⏳ Revisione automatica di ' + modelLabel(pick.provider, pick.model) + '…';
+    try {
+      const r = api.getReviewCtx();
+      const text = opinionRequestText(r || { tc, extra });
+      const out = await P.chat(chatConfig(pick), [{ role: 'user', content: text }], null, {});
+      if (extra.done) return;
+      extra.opinion = String(out || '').trim().slice(0, 4000);
+      const ok = /^\W*ok\b/i.test(extra.opinion);
+      const bad = /^\W*attenzione\b/i.test(extra.opinion);
+      el.className = 'confirm-opinion' + (ok ? ' good' : bad ? ' bad' : '');
+      el.textContent = '🤖 Revisione automatica (' + modelLabel(pick.provider, pick.model) + ')\n' + extra.opinion;
+    } catch (e) {
+      if (extra.done) return;
+      el.textContent = '🤖 Revisione automatica non riuscita: ' + P.friendlyError(e, modelLabel(pick.provider, pick.model));
+    }
+  }
+
   async function confirmExtras(tc, ctx, extra) {
     let pv = null;
     try {
@@ -362,6 +461,7 @@
     $('#confirmDiffHead').textContent =
       (pv.after == null ? 'Il file verrà eliminato' : pv.before == null ? 'File nuovo' : 'Differenze') + ' · «' + pv.path + '»' + (pv.branch ? ' (branch ' + pv.branch + ')' : '') + ' · righe −' + diff.del + ' / +' + diff.add;
     renderDiff(diff);
+    autoReview(tc, extra, diff, pv);
     try {
       const check = await Tools.codeCheck(pv.path, pv.before, pv.after);
       if (extra.done) return;
@@ -395,6 +495,11 @@
         } catch (_) {
           content += '\n[Attenzione: «' + f.name + '» non è stato salvato (archivio file non disponibile).]';
         }
+      }
+      if (tc.name === 'update_plan' && res.ok && tc.args && tc.args.memory && typeof tc.args.memory === 'object') {
+        const m = tc.args.memory;
+        const arr = (a) => (Array.isArray(a) ? a.slice(0, 20).map((x) => String(x).slice(0, 300)) : []);
+        c.workMemory = { goal: String(m.goal || '').slice(0, 300), facts: arr(m.facts), decisions: arr(m.decisions), next: arr(m.next), updated: Date.now() };
       }
       const tm = {
         role: 'tool',
@@ -570,7 +675,7 @@
           ]),
           ctl.signal
         );
-        tools = Tools.definitions({ preferConnectors: settings.preferMcpWeb !== false });
+        tools = Tools.definitions({ preferConnectors: settings.preferMcpWeb !== false, preset: settings.toolPreset });
         const extra = await P.raceAbort(agentPrompt(ctl.signal, tools), ctl.signal);
         if (ctl.signal.aborted) throw abortError();
         attempts.forEach((a) => (a.systemPrompt = (a.systemPrompt || '') + '\n\n' + extra));
@@ -678,7 +783,24 @@
         c.messages.push(msg);
         if (usedFallback) toast('Ha risposto ' + tag + ' perché ' + cfg.model + ' era occupato');
         partial = '';
-        if (!result.toolCalls.length) break;
+        if (!result.toolCalls.length) {
+          const gate = agent ? verifyGate(c) : null;
+          if (gate && !run.gateUsed && step < STEPS - 1) {
+            run.gateUsed = true;
+            c.messages.push({
+              role: 'user',
+              appGate: true,
+              content:
+                '[Controllo dell\'app] Prima di chiudere mancano queste verifiche dichiarate nel piano: ' + gate.missing.join('; ') +
+                '. Falle ora con gli strumenti giusti (rileggi i file modificati, github_compare, github_actions per i controlli, run_javascript/run_python per provare il codice), poi rispondi di nuovo con cosa hai verificato e cosa no. Se una verifica non è possibile, dillo chiaramente nella risposta finale.'
+            });
+            renderMessages();
+            bubble = addStreamBubble();
+            continue;
+          }
+          if (gate) msg.content += '\n\n⚠️ **Verifiche mancanti (controllo dell\'app):** ' + gate.missing.join('; ') + '.';
+          break;
+        }
 
         if (frame) {
           cancelAnimationFrame(frame);
@@ -710,6 +832,7 @@
           else {
             failStreak[m.name] = (failStreak[m.name] || 0) + 1;
             if (failStreak[m.name] >= 2) stuck = m.name;
+            logAgentError(m.name, m.content, tag);
           }
         });
         if (stuck && settings.autoFallback !== false && escalations < attempts.length - 1) {
@@ -759,6 +882,10 @@
       renderConvList();
       const lastM = c.messages[c.messages.length - 1];
       if (!lastM || !lastM.error) delete resumeCount[c.id]; // lavoro riuscito: il contatore ricomincia
+      // Notifica solo se l'utente non sta guardando o il lavoro è durato a lungo
+      if (!c.stopped && (document.hidden || Date.now() - tRun >= 30000))
+        notifyUser(lastM && lastM.error ? 'Mia AI si è fermata con un errore' : 'Mia AI ha finito il lavoro',
+          (c.title || 'Chat') + (lastM && lastM.error ? ': controlla la risposta in app' : ': la risposta è pronta in app'));
     }
   }
 
