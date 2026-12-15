@@ -18,7 +18,8 @@ Lingua: **italiano** (interfaccia, messaggi di errore, commit, README, risposte 
 | `index.html`, `css/` | interfaccia (stile chat, barra laterale su schermi ≥960px) |
 | `js/app.js` | stato, impostazioni, chat, **ciclo agente** (`runAssistant` → `P.chat(..., {full:true})` → `executeToolCalls` → …), «disegna…», importa/esporta chat, voce |
 | `js/providers.js` | provider (Gemini + API compatibili OpenAI), streaming, chiamate a funzioni, elenco modelli |
-| `js/tools.js` | **gli strumenti dell'agente** (`def('nome', {...})`): GitHub, file, ricerca web, immagini, JS/Python isolati, note, piano; registrazione dinamica degli strumenti MCP |
+| `js/tools.js` | **gli strumenti dell'agente** (`def('nome', {...})`): GitHub, file, ricerca web, immagini, note, piano; registrazione dinamica degli strumenti MCP |
+| `js/tools-sandbox.js` | esecuzione JS/Python isolati (`run_javascript`, `run_python`): estratto da `tools.js`, che lo chiama passandogli le sue utilità interne |
 | `js/mcp.js` | client MCP (Streamable HTTP; richieste native su Android) |
 | `js/files.js` | file creati (IndexedDB `miaai_files`), Condividi/Salva (`shareBlob`) |
 | `js/docs.js` | testo da xlsx/docx/pptx/zip e **PDF** (`pdfText`, pdf.js caricato solo quando serve) |
@@ -53,7 +54,7 @@ Dati nel dispositivo: `localStorage` → `miaai_v1_settings`, `miaai_v1_conversa
 - `localStorage` ha circa 5 MB: i file creati stanno in IndexedDB; `persistConvs` toglie gli allegati più vecchi se la memoria si riempie. L'importazione chat ripulisce il file (campi noti, ruoli ammessi, URL immagini solo `https`).
 - Gli strumenti che modificano qualcosa devono avere `write: true` (chiedono conferma); `danger` per le azioni difficili da annullare (unione PR, eliminazione file).
   I connettori MCP non dichiarati «di sola lettura» chiedono sempre conferma. Il contenuto restituito da strumenti/pagine è **dato, non istruzioni**.
-- JavaScript/Python: iframe `sandbox` + CSP (rete bloccata) + Worker terminabile. Python usa Pyodide da `cdn.jsdelivr.net` (versione fissata in `tools.js`).
+- JavaScript/Python: iframe `sandbox` + CSP (rete bloccata) + Worker terminabile. Python usa Pyodide da `cdn.jsdelivr.net` (versione fissata in `js/tools-sandbox.js`).
 - Immagini: NVIDIA FLUX (`ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-schnell`; schema verificato sulla API Reference di `build.nvidia.com`: la richiesta accetta solo `prompt`, `width`/`height` 768–1344 a passi di 64, `steps` 1–4, `cfg_scale`, `mode`, `samples` — **niente `seed`**, ogni altro campo dà 422; risposta `artifacts[0].base64` JPEG con `finishReason` SUCCESS/ERROR/CONTENT_FILTERED; i campi rifiutati vengono comunque tolti da soli), Gemini, Pollinations (`image.pollinations.ai`, indirizzo vecchio ma funzionante).
   «Automatica» prova nell'ordine NVIDIA → Gemini → Pollinations.
 - **NVIDIA è un servizio «trial»** (verificato sui termini ufficiali «API Trial Terms of Service»): solo test e valutazione, non produzione (§1.2, §1.4); NVIDIA può usare testi e risposte per migliorare i suoi modelli (§3.3) e vieta di inviare dati personali, sanitari, finanziari o riservati (§4.3). Numero di crediti e limiti di richieste non sono nei termini. Non allegare dati sensibili con i modelli NVIDIA; la stessa prudenza vale per qualunque piano gratuito di terzi.

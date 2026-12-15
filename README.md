@@ -229,6 +229,7 @@ Test end-to-end con Playwright, servizi esterni simulati (circa 1 minuto). Detta
 - `js/providers.js` — chiamate a Gemini e alle API compatibili OpenAI (streaming SSE)
 - `js/github.js` — integrazione GitHub (token + commit file)
 - `js/tools.js` — strumenti della modalità agente (GitHub, web, note, file)
+- `js/tools-sandbox.js` — esecuzione JavaScript e Python in ambiente isolato
 - `bridge/mia-bridge.js` — server MCP per collegare il computer
 - `js/mcp.js` — client MCP; `js/docs.js` — testo da xlsx/docx/pptx/zip
 - `sw.js`, `js/pwa.js` — service worker della versione web (non attivo nell'app Android)
