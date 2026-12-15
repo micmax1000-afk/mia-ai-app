@@ -16,9 +16,21 @@ Lingua: **italiano** (interfaccia, messaggi di errore, commit, README, risposte 
 | File | Ruolo |
 |--|--|
 | `index.html`, `css/` | interfaccia (stile chat, barra laterale su schermi ≥960px) |
+| `js/app-agent.js` | giro agente (conferme, piano, strumenti, pausa modelli, runAssistant): estratto da `app.js`, toolCtl/reviewCtx via getter/setter |
+| `js/app-render.js` | rendering (helper UI, messaggi, lista chat): estratto da `app.js`, stato mutabile via getter, inoltri per stats/device/hasWork |
+| `js/app-settings.js` | impostazioni (tendine, ripieghi, cambio rapido, drawer, MCP, esporta/importa): estratto da `app.js`, stato mutabile via getter/setter |
+| `js/app-attachments.js` | allegati nel composer (lettura file/immagini/PDF, anteprima): estratto da `app.js`, `pending` resta in `app.js` via getter |
+| `js/app-device.js` | voce e dispositivo (microfono, lettura, comandi «Disegna…»/«modifica il file…», foto, condivisioni, plugin nativi): estratto da `app.js`, stato mutabile via getter/setter |
+| `js/app-stats.js` | statistiche velocità modelli e consumo token/costo: estratto da `app.js`, che gli passa stato e funzioni condivise |
 | `js/app.js` | stato, impostazioni, chat, **ciclo agente** (`runAssistant` → `P.chat(..., {full:true})` → `executeToolCalls` → …), «disegna…», importa/esporta chat, voce |
 | `js/providers.js` | provider (Gemini + API compatibili OpenAI), streaming, chiamate a funzioni, elenco modelli |
 | `js/tools.js` | **gli strumenti dell'agente** (`def('nome', {...})`): GitHub, file, ricerca web, immagini, note, piano; registrazione dinamica degli strumenti MCP |
+| `js/tools-core.js` | definizioni strumenti base (GitHub, `read_webpage`, note, ricerca chat, Memoria) e registro `TOOLS`/`def`: estratto da `tools.js` |
+| `js/tools-preview.js` | anteprima delle modifiche (differenze, prova del codice), mappa del progetto, annulla: estratto da `tools.js`, restituisce le funzioni dell’API `MiaTools` |
+| `js/tools-edit.js` | modifica precisa (`github_compare`, `github_delete_lines`, `github_outline`, `github_edit_structure`, `github_edit_file`) e struttura con acorn: estratto da `tools.js`, restituisce `parseStruct`/`topStatements` |
+| `js/tools-github.js` | GitHub avanzato (`github_search_code`, `github_pull_requests`, `github_actions`) e controlli sul commit di testa di una PR: estratto da `tools.js` |
+| `js/tools-files.js` | file creati (`create_file`, `create_zip`, `create_svg`, `generate_image`, `create_pdf`, `create_xlsx`) e utilità condivise (mimeFor, safeName, fileResult, needZip, warmAcorn, ocrImages): estratto da `tools.js` |
+| `js/tools-web.js` | ricerca web (`web_search`: Google/Gemini, DuckDuckGo, Tavily, Serper, Exa): estratto da `tools.js`, che lo chiama passandogli le sue utilità interne |
 | `js/tools-sandbox.js` | esecuzione JS/Python isolati (`run_javascript`, `run_python`): estratto da `tools.js`, che lo chiama passandogli le sue utilità interne |
 | `js/mcp.js` | client MCP (Streamable HTTP; richieste native su Android) |
 | `js/files.js` | file creati (IndexedDB `miaai_files`), Condividi/Salva (`shareBlob`) |

@@ -229,6 +229,12 @@ Test end-to-end con Playwright, servizi esterni simulati (circa 1 minuto). Detta
 - `js/providers.js` — chiamate a Gemini e alle API compatibili OpenAI (streaming SSE)
 - `js/github.js` — integrazione GitHub (token + commit file)
 - `js/tools.js` — strumenti della modalità agente (GitHub, web, note, file)
+- `js/tools-core.js` — definizioni degli strumenti base e registro
+- `js/tools-preview.js` — anteprima delle modifiche, mappa del progetto, annulla
+- `js/tools-edit.js` — modifica precisa e struttura dei file GitHub (acorn)
+- `js/tools-github.js` — GitHub avanzato (ricerca nel codice, pull request, workflow)
+- `js/tools-files.js` — file creati (testo, zip, svg, immagini, pdf, xlsx)
+- `js/tools-web.js` — ricerca web (Google/Gemini, DuckDuckGo, Tavily, Serper, Exa)
 - `js/tools-sandbox.js` — esecuzione JavaScript e Python in ambiente isolato
 - `bridge/mia-bridge.js` — server MCP per collegare il computer
 - `js/mcp.js` — client MCP; `js/docs.js` — testo da xlsx/docx/pptx/zip
@@ -237,6 +243,12 @@ Test end-to-end con Playwright, servizi esterni simulati (circa 1 minuto). Detta
 - `js/vendor/` — librerie incluse: JSZip (zip/xlsx), jsPDF (crea pdf) e pdf.js (legge pdf), caricate solo quando servono
 - `js/sync.js` — sincronizzazione delle chat con un repository GitHub privato
 - `js/markdown.js` — renderer Markdown sicuro (tutto l'HTML viene escapato)
+- `js/app-agent.js` — giro agente: conferme, piano, strumenti, ripieghi
+- `js/app-render.js` — rendering messaggi e lista chat, helper UI
+- `js/app-settings.js` — impostazioni, modelli di ripiego, connettori MCP, esporta/importa
+- `js/app-attachments.js` — allegati nel composer
+- `js/app-device.js` — voce, comandi immagine/file, foto, condivisioni, plugin nativi
+- `js/app-stats.js` — statistiche di velocità e consumo token/costo
 - `js/app.js` — conversazioni, impostazioni, UI
 - `js/app-fix.js` — gestione classe `sheet-open` per bloccare lo scroll dello sfondo
 
