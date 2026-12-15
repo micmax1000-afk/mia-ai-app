@@ -25,9 +25,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
+          cache: npm
 
       - name: Install npm dependencies
-        run: npm install
+        run: npm ci
 
       - name: Stage web assets (www/)
         run: npm run stage
@@ -85,3 +86,4 @@ jobs:
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30
+          
