@@ -19,6 +19,7 @@ Lingua: **italiano** (interfaccia, messaggi di errore, commit, README, risposte 
 | `js/app.js` | stato, impostazioni, chat, **ciclo agente** (`runAssistant` → `P.chat(..., {full:true})` → `executeToolCalls` → …), «disegna…», importa/esporta chat, voce |
 | `js/providers.js` | provider (Gemini + API compatibili OpenAI), streaming, chiamate a funzioni, elenco modelli |
 | `js/tools.js` | **gli strumenti dell'agente** (`def('nome', {...})`): GitHub, file, ricerca web, immagini, note, piano; registrazione dinamica degli strumenti MCP |
+| `js/tools-github.js` | GitHub avanzato (`github_search_code`, `github_pull_requests`, `github_actions`) e controlli sul commit di testa di una PR: estratto da `tools.js` |
 | `js/tools-files.js` | file creati (`create_file`, `create_zip`, `create_svg`, `generate_image`, `create_pdf`, `create_xlsx`) e utilità condivise (mimeFor, safeName, fileResult, needZip, warmAcorn, ocrImages): estratto da `tools.js` |
 | `js/tools-web.js` | ricerca web (`web_search`: Google/Gemini, DuckDuckGo, Tavily, Serper, Exa): estratto da `tools.js`, che lo chiama passandogli le sue utilità interne |
 | `js/tools-sandbox.js` | esecuzione JS/Python isolati (`run_javascript`, `run_python`): estratto da `tools.js`, che lo chiama passandogli le sue utilità interne |
