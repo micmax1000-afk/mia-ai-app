@@ -16,9 +16,13 @@ Lingua: **italiano** (interfaccia, messaggi di errore, commit, README, risposte 
 | File | Ruolo |
 |--|--|
 | `index.html`, `css/` | interfaccia (stile chat, barra laterale su schermi ≥960px) |
+| `js/app-state.js` | helper di stato (profilo, configurazione, chat corrente, salvataggio): estratto da `app.js` |
+| `js/app-resume.js` | schermo acceso, notifiche, ripresa automatica, note dal web: estratto da `app.js` |
+| `js/app-undo.js` | secondo parere, riepilogo, annulla modifiche, push risposta: estratto da `app.js` |
+| `js/app-sync.js` | sincronizzazione chat col repository privato: estratto da `app.js`, stato mutabile via getter/setter |
 | `js/app-agent.js` | giro agente (conferme, piano, strumenti, pausa modelli, runAssistant): estratto da `app.js`, toolCtl/reviewCtx via getter/setter |
 | `js/app-render.js` | rendering (helper UI, messaggi, lista chat): estratto da `app.js`, stato mutabile via getter, inoltri per stats/device/hasWork |
-| `js/app-settings.js` | impostazioni (tendine, ripieghi, cambio rapido, drawer, MCP, esporta/importa): estratto da `app.js`, stato mutabile via getter/setter |
+| `js/app-settings.js` | impostazioni (tendine, ripieghi, cambio rapido, drawer, MCP, esporta/importa, backup completo cifrato AES-GCM/PBKDF2): estratto da `app.js`, stato mutabile via getter/setter |
 | `js/app-attachments.js` | allegati nel composer (lettura file/immagini/PDF, anteprima): estratto da `app.js`, `pending` resta in `app.js` via getter |
 | `js/app-device.js` | voce e dispositivo (microfono, lettura, comandi «Disegna…»/«modifica il file…», foto, condivisioni, plugin nativi): estratto da `app.js`, stato mutabile via getter/setter |
 | `js/app-stats.js` | statistiche velocità modelli e consumo token/costo: estratto da `app.js`, che gli passa stato e funzioni condivise |
@@ -45,7 +49,7 @@ Lingua: **italiano** (interfaccia, messaggi di errore, commit, README, risposte 
 | `scripts/` | `stage-www.js` (copia i file web in `www/`), `patch-android-manifest.py` |
 | `tests/` | test end-to-end (vedi `tests/README.md`) |
 
-Dati nel dispositivo: `localStorage` → `miaai_v1_settings`, `miaai_v1_conversations`, `miaai_v1_current`, `miaai_v1_notes`; file creati in IndexedDB.
+Dati nel dispositivo: `localStorage` → `miaai_v1_settings`, `miaai_v1_conversations`, `miaai_v1_current`, `miaai_v1_notes`; file creati in IndexedDB. Su Android i segreti (chiavi API, token GitHub, chiave di ricerca, token MCP) stanno nell'archivio sicuro del Keystore (`@aparajita/capacitor-secure-storage` 7.1.6, `initSecrets`/`stripSecrets` in `app.js`): `localStorage` ne resta senza, migrazione automatica, web invariato. **Non ancora verificato sul telefono.**
 
 ## Build, test, pubblicazione
 - `npm run serve` → `http://localhost:8080` (prepara `www/`, che è output di build e non va committato).

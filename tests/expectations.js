@@ -434,5 +434,23 @@ module.exports = {
     /registro nelle impostazioni: true/,
     /lezione proposta copiata: true/,
     /registro svuotato: true/, /^ERRORS \[\]/m
+  ],
+  '52-backup-cifrato.js': [
+    /BACKUP creato = true \| segreti in chiaro nel file = false/,
+    /password sbagliata → Password sbagliata o file danneggiato/,
+    /file manomesso → Password sbagliata o file danneggiato/,
+    /ripristino completo → Backup ripristinato/,
+    /chat ripristinate = true \| chiave ripristinata = true \| token ripristinato = true/,
+    /unione \(Annulla\) → Backup unito: 0 chat nuove/, /^ERRORS \[\]/m
+  ],
+  '53-archivio-sicuro.js': [
+    /migrazione: segreti rimossi da locale = true \| segreti nell archivio sicuro = true/,
+    /dopo ricarica: chiave nelle impostazioni = true \| token nelle impostazioni = true/,
+    /locale resta senza segreti = true/, /^ERRORS \[\]/m
+  ],
+  '54-sezione-stato.js': [
+    /sezione Stato presente = true/, /chiavi elencate = true/,
+    /modelli in pausa riga = true/, /registro errori = true/,
+    /consumo del mese = true/, /^ERRORS \[\]/m
   ]
 };

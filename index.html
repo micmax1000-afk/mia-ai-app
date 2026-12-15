@@ -381,11 +381,26 @@
         <button type="button" class="btn ghost" id="exportBtn">Esporta chat (JSON)</button>
         <button type="button" class="btn ghost" id="importBtn">Importa chat</button>
         <input type="file" id="importInput" hidden>
+        <label class="field">
+          <span>Password del backup completo</span>
+          <input type="password" id="backupPassword" autocomplete="new-password" placeholder="Scegli una password">
+        </label>
+        <button type="button" class="btn ghost" id="backupBtn">Backup completo cifrato</button>
+        <button type="button" class="btn ghost" id="restoreBtn">Ripristina backup</button>
+        <input type="file" id="restoreInput" hidden>
+        <small class="hint">Il backup contiene chat, impostazioni, chiavi e token, cifrati con la password: senza password non si apre e la password non si può recuperare. Conservala a parte.</small>
         <button type="button" class="btn danger-btn" id="clearAll">Elimina tutte le chat</button>
       </div>
       <p class="hint">Chiavi e conversazioni restano solo su questo dispositivo. Per portare le chat su un altro dispositivo: «Esporta chat» → salva il file su Drive → sull'altro dispositivo «Importa chat» e scegli il file da Drive. Le chiavi non vengono esportate. Chiudi per salvare.</p>
       <p class="hint" id="appVersion"></p>
 
+</div>
+</details>
+<details class="set-sec" id="sec-status">
+<summary><span class="set-title">Stato</span><small class="set-sum" data-sum="status"></small></summary>
+<div class="set-body">
+      <ul class="speed-list" id="statusList"></ul>
+      <p class="hint">Salute delle chiavi: «Prova tutte le chiavi» in Modello e chiave. Registro errori completo: in Modalità agente. Consumo dettagliato: pulsante in alto nella chat.</p>
 </div>
 </details>
     </div>
@@ -496,6 +511,10 @@
 <script src="js/sync.js"></script>
 <script src="js/github.js"></script>
 <script src="js/github-ui.js"></script>
+<script src="js/app-state.js"></script>
+<script src="js/app-resume.js"></script>
+<script src="js/app-undo.js"></script>
+<script src="js/app-sync.js"></script>
 <script src="js/app-agent.js"></script>
 <script src="js/app-render.js"></script>
 <script src="js/app-settings.js"></script>

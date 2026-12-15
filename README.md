@@ -184,12 +184,14 @@ Nel repository c'è un solo file, `mia-chats.json`, con chat, testo dei PDF alle
 2. Sull'altro dispositivo: Impostazioni → **Importa chat** e scegli il file da Drive.
 3. Le chat nuove vengono aggiunte; se una chat esiste già, vince la versione più recente (nessuna chat viene cancellata). Un messaggio riassume quante chat sono state aggiunte e aggiornate.
 
-Il file contiene solo le conversazioni, **non** chiavi, token o impostazioni (vanno reinseriti). I file creati dagli strumenti (PDF, Excel, immagini…) restano sul dispositivo d'origine. Il file viene ripulito in lettura: si tengono solo i campi noti, e il contenuto si mostra sempre come testo.
+Il file contiene solo le conversazioni, **non** chiavi, token o impostazioni (vanno reinseriti).
+
+**Backup completo cifrato**: in Impostazioni, sotto Esporta/Importa, scegli una password (almeno 8 caratteri) e tocca **Backup completo cifrato**: un unico file con chat, impostazioni, chiavi, token, connettori e registro errori, cifrato con AES-GCM e chiave derivata dalla password (PBKDF2). Senza password non si apre e la password **non si può recuperare**: conservala a parte. **Ripristina backup** chiede se sostituire tutto oppure unire solo le chat lasciando impostazioni e chiavi attuali. I file creati dagli strumenti (PDF, Excel, immagini…) restano sul dispositivo d'origine. Il file viene ripulito in lettura: si tengono solo i campi noti, e il contenuto si mostra sempre come testo.
 
 **Cosa cambia rispetto all'app Android**
 - Il browser applica le regole **CORS**: alcune richieste a servizi esterni possono essere bloccate (di norma vanno Gemini, OpenRouter, Groq e GitHub; possono non andare altri provider, la ricerca DuckDuckGo e vari connettori MCP).
 - Non ci sono fotocamera, condivisione da altre app e microfono/lettura vocale nativi (il microfono del browser funziona con Chrome ed Edge).
-- Chat, chiavi e impostazioni stanno nel browser di quel dispositivo. Per averle su più dispositivi usa la **sincronizzazione con un repository privato** o Esporta/Importa (vedi sopra); le chiavi vanno inserite su ogni dispositivo.
+- Chat, chiavi e impostazioni stanno nel browser di quel dispositivo. **Su Android** chiavi API, token GitHub, chiave di ricerca e token MCP stanno invece nell'archivio sicuro del sistema (cifrati con chiave del Keystore, plugin `@aparajita/capacitor-secure-storage`): la migrazione da `localStorage` avviene da sola al primo avvio e nell'uso non cambia nulla. Per averle su più dispositivi usa la **sincronizzazione con un repository privato** o Esporta/Importa (vedi sopra); le chiavi vanno inserite su ogni dispositivo.
 - I dati stanno nel `localStorage` dell'indirizzo `micmax1000-afk.github.io`: altri siti ospitati su GitHub Pages con lo stesso account condividono quello spazio. Usa un browser o un profilo dedicato se ne hai.
 
 ## APK con GitHub Actions
@@ -243,6 +245,10 @@ Test end-to-end con Playwright, servizi esterni simulati (circa 1 minuto). Detta
 - `js/vendor/` — librerie incluse: JSZip (zip/xlsx), jsPDF (crea pdf) e pdf.js (legge pdf), caricate solo quando servono
 - `js/sync.js` — sincronizzazione delle chat con un repository GitHub privato
 - `js/markdown.js` — renderer Markdown sicuro (tutto l'HTML viene escapato)
+- `js/app-state.js` — helper di stato e salvataggio chat
+- `js/app-resume.js` — schermo acceso, notifiche, ripresa automatica
+- `js/app-undo.js` — secondo parere, riepilogo, annulla modifiche
+- `js/app-sync.js` — sincronizzazione chat col repository privato
 - `js/app-agent.js` — giro agente: conferme, piano, strumenti, ripieghi
 - `js/app-render.js` — rendering messaggi e lista chat, helper UI
 - `js/app-settings.js` — impostazioni, modelli di ripiego, connettori MCP, esporta/importa

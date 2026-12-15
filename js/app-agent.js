@@ -607,6 +607,11 @@
     const paused = list.filter(inPause).sort((x, y) => coolUntil[modelKey(x)] - coolUntil[modelKey(y)]);
     return ok.concat(paused);
   }
+  function pausedModels() {
+    const now = Date.now();
+    return Object.entries(coolUntil).filter(([, until]) => until > now)
+      .map(([key, until]) => ({ key, until })).sort((a, b) => a.until - b.until);
+  }
   let streamPrefix = ''; // testo già ricevuto quando si chiede al modello di continuare
   const MAX_CONTINUE = 3;
   const CONTINUE_PROMPT = '[Messaggio automatico dell\'app] La tua risposta è stata tagliata perché troppo lunga. Continua ESATTAMENTE da dove ti sei interrotto, senza ripetere niente e senza introduzioni.';
@@ -891,6 +896,6 @@
 
   const REPO_RE = /^[\w.-]+\/[\w.-]+$/; // qui sopra perché serve anche a app-stats.js
 
-    return { maxSteps, stopAll, askConfirm, answerConfirm, abortError, toolContext, askOtherApp, setOpinion, addStreamBubble, runAssistant, REPO_RE };
+    return { maxSteps, stopAll, askConfirm, answerConfirm, abortError, toolContext, askOtherApp, setOpinion, addStreamBubble, runAssistant, REPO_RE, pausedModels };
   };
 })(window);
