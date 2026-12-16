@@ -167,5 +167,127 @@
       throw new Error('Servizio di ricerca sconosciuto: ' + provider);
     }
   });
+
+  // ─── Navigazione web guidata (punto 7, browser-use leggero) ──
+  // Dato un obiettivo e una pagina di partenza: legge la pagina, segue solo i
+  // collegamenti pertinenti all'obiettivo, al massimo 5 pagine in tutto, e
+  // raccoglie estratti con il loro URL. Solo lettura: niente login, niente
+  // invio di moduli, niente clic su azioni (i collegamenti di accesso,
+  // registrazione, carrello ecc. vengono scartati). Riusa la stessa lettura
+  // di read_webpage (diretta, ripiego r.jina.ai se il sito blocca).
+  const BROWSE_MAX = 5;
+  const BROWSE_SKIP = /(login|logout|sign[-_ ]?in|sign[-_ ]?up|register|registr|accedi|password|cart|checkout|carrello|account|profilo|delete|cancella)/i;
+  const BROWSE_FILE = /\.(pdf|zip|rar|7z|jpe?g|png|gif|svg|webp|mp4|mp3|wav|docx?|xlsx?|pptx?|exe|dmg|apk)(\?|$)/i;
+  const browseWords = (s) => [...new Set(String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter((w) => w.length > 2))];
+  const browseScore = (text, words) => {
+    const hay = String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return words.reduce((a, w) => a + Math.min(4, hay.split(w).length - 1), 0);
+  };
+
+  async function browseFetch(url, ctx) {
+    let text = null;
+    try {
+      const res = await fetch(url, { signal: ctx.signal });
+      if (res.ok) text = await res.text();
+    } catch (e) {
+      if (e && e.name === 'AbortError') throw e;
+    }
+    if (text == null) {
+      const res = await fetch('https://r.jina.ai/' + url, { signal: ctx.signal, headers: { Accept: 'text/plain' } });
+      if (!res.ok) throw new Error('Pagina non raggiungibile [HTTP ' + res.status + ']: ' + url);
+      text = await res.text();
+    }
+    if (/<html|<!doctype/i.test(text.slice(0, 500))) {
+      const doc = new DOMParser().parseFromString(text, 'text/html');
+      doc.querySelectorAll('script,style,noscript,svg,nav,footer,header,form,button').forEach((n) => n.remove());
+      const blocks = [];
+      doc.querySelectorAll('h1,h2,h3,h4,p,li,td,blockquote').forEach((el) => {
+        const t = oneLine(el.textContent, 1200);
+        if (t.length >= 25 && !blocks.includes(t)) blocks.push(t);
+      });
+      const links = [];
+      doc.querySelectorAll('a[href]').forEach((a) => links.push({ text: oneLine(a.textContent, 120), href: a.getAttribute('href') || '' }));
+      return { title: oneLine(doc.title, 140), blocks, links };
+    }
+    // testo semplice / markdown (ripiego r.jina.ai): blocchi = paragrafi, collegamenti in forma [testo](url)
+    const links = [];
+    text.replace(/\[([^\]]{1,120})\]\((https?:\/\/[^)\s]+)\)/g, (m, t, u) => { links.push({ text: t, href: u }); return m; });
+    const blocks = text.split(/\n{2,}/).map((p) => oneLine(p.replace(/[#>*`]/g, ' '), 1200)).filter((p) => p.length >= 25);
+    return { title: '', blocks, links };
+  }
+
+  def('browse_web', {
+    description:
+      'Navigazione web guidata in sola lettura: dato un obiettivo e una pagina di partenza, legge la pagina e segue solo i collegamenti pertinenti all\'obiettivo, al massimo 5 pagine in tutto, raccogliendo estratti con il loro URL. ' +
+      'Usalo quando la risposta sta in più pagine collegate (documentazione, guide, elenchi con dettagli). Niente login e niente invio di moduli: legge soltanto. ' +
+      'Nella risposta cita SEMPRE l\'URL di ogni informazione presa dagli estratti; se gli estratti non bastano, dillo invece di inventare.',
+    parameters: {
+      type: 'object',
+      properties: {
+        goal: { type: 'string', description: 'Obiettivo: cosa cercare nelle pagine (poche parole significative).' },
+        url: { type: 'string', description: 'Pagina di partenza, indirizzo completo http/https.' },
+        maxPages: { type: 'integer', description: 'Pagine da leggere al massimo (1-5, predefinito 5; oltre 5 viene ridotto a 5).' }
+      },
+      required: ['goal', 'url']
+    },
+    title: (a) => 'Naviga il web per «' + oneLine(a.goal, 60) + '» da ' + oneLine(a.url, 80),
+    async run(args, ctx) {
+      const goal = need(args, 'goal');
+      const start = need(args, 'url');
+      if (!/^https?:\/\//i.test(start)) throw new Error('Servono indirizzi http:// o https://');
+      const maxPages = Math.min(BROWSE_MAX, Math.max(1, Math.floor(Number(args.maxPages)) || BROWSE_MAX));
+      const words = browseWords(goal);
+      const norm = (u) => { try { const x = new URL(u); x.hash = ''; return x.href; } catch (_) { return ''; } };
+      const visited = new Set();
+      const queue = [{ url: norm(start), score: 999 }];
+      const pages = [];
+      const skipped = [];
+      let pertinentLinks = 0;
+      while (queue.length && pages.length < maxPages) {
+        queue.sort((a, b) => b.score - a.score);
+        const next = queue.shift();
+        if (!next.url || visited.has(next.url)) continue;
+        visited.add(next.url);
+        let page;
+        try {
+          page = await browseFetch(next.url, ctx);
+        } catch (e) {
+          if (e && e.name === 'AbortError') throw e;
+          if (!pages.length) throw e; // la pagina di partenza deve aprirsi
+          skipped.push(next.url + ' (' + oneLine(e.message, 80) + ')');
+          continue;
+        }
+        // estratto: i blocchi più pertinenti all'obiettivo (o i primi, se nessuno lo è)
+        const scored = page.blocks.map((t) => ({ t, s: browseScore(t, words) })).sort((a, b) => b.s - a.s);
+        const chosen = [];
+        let size = 0;
+        for (const b of scored) {
+          if (chosen.length && b.s === 0) break;
+          if (size + b.t.length > 2200 && chosen.length) break;
+          chosen.push(b.t); size += b.t.length;
+          if (chosen.length >= 6) break;
+        }
+        pages.push({ url: next.url, title: page.title, excerpt: chosen.join('\n') || '(nessun testo leggibile)' });
+        // collegamenti pertinenti da seguire (mai login/moduli/azioni, mai file)
+        page.links.forEach((l) => {
+          let u = '';
+          try { u = norm(new URL(l.href, next.url).href); } catch (_) { return; }
+          if (!/^https?:\/\//i.test(u) || visited.has(u) || queue.some((q) => q.url === u)) return;
+          if (BROWSE_SKIP.test(u) || BROWSE_SKIP.test(l.text) || BROWSE_FILE.test(u)) return;
+          const s = browseScore(l.text + ' ' + u, words);
+          if (s <= 0) return; // solo collegamenti pertinenti all'obiettivo
+          pertinentLinks++;
+          queue.push({ url: u, score: s });
+        });
+      }
+      const left = queue.filter((q) => !visited.has(q.url)).length;
+      return 'Navigazione guidata per «' + oneLine(goal, 100) + '»: lette ' + pages.length + ' pagine su massimo ' + maxPages +
+        ' (solo lettura, niente login né moduli). Cita l\'URL di ogni informazione e non aggiungere fatti che gli estratti non dicono.\n\n' +
+        pages.map((p, i) => '[Fonte ' + (i + 1) + ': ' + (p.title || 'pagina') + ' — ' + p.url + ']\n' + p.excerpt).join('\n\n') +
+        (left ? '\n\n(Altri ' + left + ' collegamenti pertinenti non seguiti per il limite di ' + maxPages + ' pagine.)' : '') +
+        (skipped.length ? '\n\n(Pagine pertinenti non raggiungibili, saltate: ' + skipped.join('; ') + ')' : '') +
+        (!pertinentLinks && pages.length === 1 ? '\n\n(Nessun collegamento pertinente all\'obiettivo in questa pagina: letta solo la pagina di partenza.)' : '');
+    }
+  });
   };
 })(window);

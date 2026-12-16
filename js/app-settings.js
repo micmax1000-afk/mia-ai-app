@@ -7,7 +7,7 @@
   'use strict';
 
   global.MiaAppSettings = function (api) {
-    const { $,P,Tools,Files,Mcp,nativePlugin,settings,DEFAULT_SETTINGS,LS_SETTINGS,MAX_FALLBACKS,save,toast,current,persistConvs,profile,isConfigured,addFavorite,applyTheme,autoGrow,keepAwake,maxSteps,workBranch,rememberRepo,renderConvList,renderMessages,renderPending,renderSpeedStats,uid,updateHeader,pausedModels,chatRepo } = api;
+    const { $,P,Tools,Files,Mcp,nativePlugin,settings,DEFAULT_SETTINGS,LS_SETTINGS,MAX_FALLBACKS,save,toast,current,persistConvs,profile,isConfigured,addFavorite,applyTheme,autoGrow,keepAwake,maxSteps,workBranch,rememberRepo,renderConvList,renderMessages,renderPending,renderSpeedStats,uid,updateHeader,pausedModels,chatRepo,personal } = api;
 
   // ─── Impostazioni a sezioni (tendine) ─────────────────────
   const SEC_KEY = 'miaai_set_open';
@@ -37,11 +37,11 @@
     const preset = P.PRESETS[settings.provider] || P.PRESETS.custom;
     const prof = profile();
     set('model', (preset.short || preset.label) + ' · ' + (prof.model || 'nessun modello') + (!preset.needsKey || prof.apiKey ? '' : ' · manca la chiave'));
-    const memLines = String(settings.memory || '').split('\n').filter((l) => l.trim()).length;
+    const memLines = String(settings.memory || '').split('\n').filter((l) => l.trim()).length + (global.MiaPersonal ? global.MiaPersonal.personalMemoryCount(settings) : 0);
     set('istr', 'Memoria: ' + (memLines ? memLines + (memLines === 1 ? ' riga' : ' righe') : 'vuota') + ' · tema ' + ({ auto: 'automatico', dark: 'scuro', light: 'chiaro' }[settings.theme] || settings.theme));
     set('fall', (settings.autoFallback !== false ? settings.fallbacks.length + ' modelli di ripiego' : 'ripiego spento') + ' · ripresa automatica ' + (settings.autoResume !== false ? 'sì' : 'no'));
     set('gh', settings.githubRepo ? 'predefinito: ' + settings.githubRepo : settings.githubToken ? 'token inserito, nessun repository predefinito' : 'nessun token');
-    set('agent', settings.agentEnabled ? 'attiva · ' + (settings.githubUseBranch !== false ? 'branch di lavoro ' + workBranch() : 'scrive sul principale') : 'spenta');
+    set('agent', settings.agentEnabled ? 'attiva · ' + (settings.githubUseBranch !== false ? 'branch di lavoro ' + workBranch() : 'scrive sul principale') + (settings.roleMode ? ' · lavoro a ruoli' : '') : 'spenta');
     set('sync', settings.syncRepo ? settings.syncRepo + (settings.syncAuto ? ' · automatica' : '') : 'non configurata');
     const errN = (settings.errorLog || []).reduce((a, e) => a + (e.count || 1), 0);
     set('status', errN ? errN + ' errori registrati' : 'nessun errore registrato');
@@ -263,6 +263,7 @@
     fillProviderFields();
     $('#systemPrompt').value = settings.systemPrompt;
     $('#memory').value = settings.memory || '';
+    if (personal) { personal.renderPersonalMemory(); personal.renderChatPresets(); if (personal.renderDocuments) personal.renderDocuments(); }
     $('#syncRepo').value = settings.syncRepo || '';
     $('#syncAuto').checked = !!settings.syncAuto;
     $('#temperature').value = settings.temperature;
@@ -272,6 +273,7 @@
     $('#agentEnabled').checked = !!settings.agentEnabled;
     $('#toolPreset').value = settings.toolPreset || 'tutti';
     $('#autoReview').checked = !!settings.autoReview;
+    if ($('#roleMode')) $('#roleMode').checked = !!settings.roleMode;
     $('#agentFields').hidden = !settings.agentEnabled;
     $('#imageModel').value = settings.imageModel || '';
     $('#imageProvider').value = settings.imageProvider || 'auto';
@@ -336,6 +338,7 @@
     settings.agentEnabled = $('#agentEnabled').checked;
     settings.toolPreset = $('#toolPreset').value;
     settings.autoReview = $('#autoReview').checked;
+    if ($('#roleMode')) settings.roleMode = $('#roleMode').checked;
     settings.imageModel = $('#imageModel').value.trim() || DEFAULT_SETTINGS.imageModel;
     settings.imageProvider = $('#imageProvider').value || 'auto';
     settings.githubScope = $('#githubScope').checked;
@@ -521,7 +524,7 @@
 
   async function exportChats() {
     if (!api.getConversations().length) return toast('Nessuna chat da esportare');
-    const payload = { app: 'mia-ai', version: 1, exported: new Date().toISOString(), conversations: api.getConversations() };
+    const payload = { app: 'mia-ai', version: 1, exported: new Date().toISOString(), conversations: api.getConversations(), personalMemory: global.MiaPersonal ? global.MiaPersonal.normalizePersonalMemory(settings.personalMemory) : undefined, chatPresets: global.MiaPersonal ? global.MiaPersonal.normalizeChatPresets(settings.chatPresets) : undefined, documents: global.MiaPersonal ? global.MiaPersonal.normalizeDocuments(settings.documents) : undefined };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const name = 'mia-ai-chat-' + new Date().toISOString().slice(0, 10) + '.json';
     try {
@@ -550,6 +553,20 @@
       const arr = (a) => (Array.isArray(a) ? a.slice(0, 20).map((x) => str(x, 300)) : []);
       out.workMemory = { goal: str(c.workMemory.goal, 300), facts: arr(c.workMemory.facts), decisions: arr(c.workMemory.decisions), next: arr(c.workMemory.next), updated: finiteNum(c.workMemory.updated) };
     }
+    if (c.recipe && global.MiaPersonal && global.MiaPersonal.recipeById(c.recipe)) out.recipe = c.recipe; // ricetta di lavoro della chat
+    if (['tutti', 'lettura', 'github', 'file'].includes(c.toolPreset)) out.toolPreset = c.toolPreset; // preset strumenti solo per questa chat
+    if (c.preset && typeof c.preset === 'object') out.preset = { name: str(c.preset.name, 60), instructions: str(c.preset.instructions, 2000) }; // personaggio della chat (snapshot)
+    if (c.roleState && typeof c.roleState === 'object' && ['piano', 'esecuzione', 'revisione', 'fatto'].includes(c.roleState.phase))
+      out.roleState = { phase: c.roleState.phase, approved: !!c.roleState.approved, task: finiteNum(c.roleState.task), approvedAt: finiteNum(c.roleState.approvedAt), rejectedAt: finiteNum(c.roleState.rejectedAt), updated: finiteNum(c.roleState.updated) }; // lavoro a ruoli della chat
+    if (Array.isArray(c.checkpoints))
+      out.checkpoints = c.checkpoints.slice(-30).filter((x) => x && typeof x === 'object').map((x) => ({
+        at: finiteNum(x.at), kind: str(x.kind, 40), step: str(x.step, 200), task: finiteNum(x.task), msgIndex: finiteNum(x.msgIndex), phase: str(x.phase, 20),
+        files: Array.isArray(x.files) ? x.files.slice(0, 30).map((f) => str(f, 400)) : [],
+        criteria: Array.isArray(x.criteria) ? x.criteria.slice(0, 20).filter((y) => y && typeof y === 'object').map((y) => ({ text: str(y.text, 300), verify: str(y.verify, 30), verificata: !!y.verificata })) : [],
+        workMemory: x.workMemory && typeof x.workMemory === 'object'
+          ? { goal: str(x.workMemory.goal, 300), facts: (Array.isArray(x.workMemory.facts) ? x.workMemory.facts : []).slice(0, 20).map((y) => str(y, 300)), decisions: (Array.isArray(x.workMemory.decisions) ? x.workMemory.decisions : []).slice(0, 20).map((y) => str(y, 300)), next: (Array.isArray(x.workMemory.next) ? x.workMemory.next : []).slice(0, 20).map((y) => str(y, 300)), updated: finiteNum(x.workMemory.updated) }
+          : null
+      })); // checkpoint del lavoro (ultimi 30)
     if (c.pinned) out.pinned = true; // chat fissata in alto
     if (c.archived) out.archived = true; // chat archiviata (fuori dall'elenco normale, non cancellata)
     if (typeof c.repo === 'string' && /^[\w.-]+\/[\w.-]+$/.test(c.repo)) out.repo = c.repo; // il repository della chat
@@ -621,6 +638,28 @@
     const list = Array.isArray(data) ? data : data && Array.isArray(data.conversations) ? data.conversations : null;
     if (!list) return toast('Il file non contiene chat di Mia');
     const cleaned = list.slice(0, 2000).map(cleanConversation).filter(Boolean);
+    // memoria a blocchi esportata: si unisce senza doppioni, non sostituisce quella presente
+    if (data && data.personalMemory && global.MiaPersonal) {
+      const incoming = global.MiaPersonal.normalizePersonalMemory(data.personalMemory);
+      const mine = global.MiaPersonal.normalizePersonalMemory(settings.personalMemory);
+      global.MiaPersonal.BLOCKS.forEach(([k]) => incoming[k].forEach((t) => { if (!mine[k].some((x) => x.toLowerCase() === t.toLowerCase())) mine[k].push(t); }));
+      settings.personalMemory = global.MiaPersonal.normalizePersonalMemory(mine);
+      save(LS_SETTINGS, settings);
+    }
+    // personaggi esportati: si uniscono per nome, senza sostituire quelli presenti
+    if (data && Array.isArray(data.chatPresets) && global.MiaPersonal) {
+      const mine = global.MiaPersonal.normalizeChatPresets(settings.chatPresets);
+      global.MiaPersonal.normalizeChatPresets(data.chatPresets).forEach((p) => { if (!mine.some((x) => x.name.toLowerCase() === p.name.toLowerCase())) mine.push(p); });
+      settings.chatPresets = global.MiaPersonal.normalizeChatPresets(mine);
+      save(LS_SETTINGS, settings);
+    }
+    // documenti esportati: si uniscono per titolo+fonte, rispettando i limiti della libreria
+    if (data && Array.isArray(data.documents) && global.MiaPersonal) {
+      const mine = global.MiaPersonal.normalizeDocuments(settings.documents);
+      global.MiaPersonal.normalizeDocuments(data.documents).forEach((d) => { if (!mine.some((x) => x.title.toLowerCase() === d.title.toLowerCase() && x.source === d.source)) mine.push(d); });
+      settings.documents = global.MiaPersonal.normalizeDocuments(mine);
+      save(LS_SETTINGS, settings);
+    }
     if (!cleaned.length) return toast('Nessuna chat trovata nel file');
     const byId = new Map(api.getConversations().map((c) => [c.id, c]));
     let added = 0;
@@ -866,6 +905,19 @@
     let req = 0, tokIn = 0, tokOut = 0;
     Object.values(usage).forEach((u) => { req += u.n || 0; tokIn += u.in || 0; tokOut += u.out || 0; });
     row('Consumo di ' + month + ': ' + req + ' richieste, ' + tokIn + ' token in entrata, ' + tokOut + ' in uscita');
+    const cur = current();
+    const rs = cur && cur.roleState;
+    row('Lavoro a ruoli: ' + (settings.roleMode ? 'attivo' : 'spento') +
+      (rs ? ' · chat corrente: fase «' + rs.phase + '», piano ' + (rs.approved ? 'approvato' : 'non approvato') : ''));
+    const libDocs = global.MiaPersonal ? global.MiaPersonal.normalizeDocuments(settings.documents) : [];
+    row('Documenti interrogabili: ' + libDocs.length + (libDocs.length ? ' (' + global.MiaPersonal.documentsTotal(libDocs) + ' caratteri)' : ''));
+    const cps = cur && Array.isArray(cur.checkpoints) ? cur.checkpoints : [];
+    const lastCp = cps[cps.length - 1];
+    row(lastCp
+      ? 'Checkpoint chat corrente: ' + cps.length + ', ultimo «' + lastCp.kind + '» — ' + lastCp.step +
+        (lastCp.files && lastCp.files.length ? ' (file: ' + lastCp.files.join(', ') + ')' : '') +
+        ' alle ' + new Date(lastCp.at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })
+      : 'Checkpoint chat corrente: nessuno');
   }
 
   // ─── Salute di chiavi e modelli ───────────────────────────

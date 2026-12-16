@@ -175,7 +175,21 @@
         (list(wm.next) ? '\nProssimi passi:\n' + list(wm.next) : '') +
         '\nAggiornala con update_plan (campo memory) quando impari un fatto o prendi una decisione.';
     }
+    if (names.includes('browse_web'))
+      t += ' Per una risposta che sta in più pagine collegate usa browse_web (obiettivo + pagina di partenza, massimo 5 pagine, sola lettura: niente login né moduli) e cita l\'URL di ogni informazione presa dagli estratti.';
+    const libDocs = window.MiaPersonal ? window.MiaPersonal.normalizeDocuments(settings.documents) : [];
+    if (libDocs.length && names.includes('search_documents'))
+      t += '\n\nDOCUMENTI DELL\'UTENTE: nella libreria locale ci sono ' + libDocs.length + ' documenti (' + libDocs.map((d) => '«' + d.title + '»').join(', ').slice(0, 400) + '). ' +
+        'Quando la domanda riguarda il loro contenuto usa search_documents e cita sempre la fonte nella risposta (titolo del documento e numero del pezzo, es. [Fonte: titolo — pezzo 2]); se i pezzi trovati non bastano, dillo invece di inventare.';
+    if (settings.roleMode) t += rolePromptText();
+    t += checkpointPromptText();
     return t;
+  }
+
+  /** Preset strumenti efficace: quello della chat (ricetta/personaggio) vince su quello globale, senza cambiarlo. */
+  function effectiveToolPreset() {
+    const c = current();
+    return (c && c.toolPreset) || settings.toolPreset || 'tutti';
   }
 
   function abortError() {
@@ -209,6 +223,13 @@
       getMemory: () => String(settings.memory || ''),
       setMemory: (t) => {
         settings.memory = String(t || '').slice(0, 4000);
+        settings.memoryUpdated = Date.now();
+        save(LS_SETTINGS, settings);
+      },
+      getPersonalMemory: () => (window.MiaPersonal ? window.MiaPersonal.normalizePersonalMemory(settings.personalMemory) : { fatti: [], preferenze: [], progetti: [] }),
+      getDocuments: () => (window.MiaPersonal ? window.MiaPersonal.normalizeDocuments(settings.documents) : []),
+      setPersonalMemory: (v) => {
+        settings.personalMemory = window.MiaPersonal ? window.MiaPersonal.normalizePersonalMemory(v) : v;
         settings.memoryUpdated = Date.now();
         save(LS_SETTINGS, settings);
       }
@@ -323,6 +344,189 @@
     return '';
   }
 
+  // ─── Lavoro a ruoli (punto 2 idee, facoltativo) ───────────
+  // Pianificatore (solo piano + criteri, niente scritture) → approvazione
+  // dell'utente → Esecutore (esegue il piano approvato) → Revisore (secondo
+  // modello di ripiego a fine lavoro; sui file delicati anche nella conferma,
+  // come il revisore automatico). Il blocco delle scritture prima
+  // dell'approvazione è imposto dall'app in runOneTool, non solo dal prompt.
+  // Stato sulla chat: c.roleState = { phase, approved, task, approvedAt, updated };
+  // una nuova richiesta «vera» (≥ 40 caratteri) dopo `task` ricomincia dal piano,
+  // i messaggi brevi («continua», correzioni) no.
+  function isWriteTool(name, args) {
+    if (/^(create_|generate_image$)/.test(name)) return true;
+    if (name === 'notes' && args && args.action === 'save') return true;
+    return Tools.needsConfirm(name, args || {});
+  }
+  function roleTaskIndex(c) {
+    return Math.max(0, taskStart(c, c.messages.length));
+  }
+  function roleState(c) {
+    if (!c || !settings.roleMode) return null;
+    const st = c.roleState;
+    if (!st || typeof st.task !== 'number') return { phase: 'piano', approved: false, task: roleTaskIndex(c) };
+    for (let i = st.task + 1; i < c.messages.length; i++) {
+      const m = c.messages[i];
+      if (m.role === 'user' && !m.appGate && String(m.content || '').trim().length >= 40)
+        return { phase: 'piano', approved: false, task: i }; // nuovo compito vero: si riparte dal Pianificatore
+    }
+    return st;
+  }
+  function setRoleState(c, patch) {
+    const cur = roleState(c) || { phase: 'piano', approved: false, task: roleTaskIndex(c) };
+    c.roleState = Object.assign({}, cur, patch, { task: cur.task, updated: Date.now() });
+    c.updated = Date.now();
+    persistConvs(); // la fase sopravvive a un'interruzione dell'app
+    return c.roleState;
+  }
+  /** Piano, criteri, scritture e file toccati del compito che parte da `from`. */
+  function taskScan(c, from) {
+    const calls = new Map();
+    let plan = null;
+    let criteria = [];
+    let writes = 0;
+    let lastWrite = -1;
+    const written = [];
+    const evidence = [];
+    c.messages.slice(Math.max(0, from)).forEach((m, i) => {
+      if (m.role === 'assistant') (m.toolCalls || []).forEach((x) => calls.set(x.id, x));
+      if (m.role !== 'tool' || !m.ok) return;
+      evidence.push({ name: m.name, at: i });
+      const t = calls.get(m.toolCallId);
+      const args = (t && t.args) || {};
+      if (m.name === 'update_plan' && t && t.args) {
+        plan = t.args;
+        if (Array.isArray(t.args.criteria) && t.args.criteria.length) criteria = t.args.criteria;
+      }
+      if (isWriteTool(m.name, args)) {
+        writes++;
+        lastWrite = i;
+        const f = args.path || args.filename;
+        if (f && !written.includes(String(f))) written.push(String(f));
+      }
+    });
+    return { plan, criteria, writes, written, evidence, lastWrite };
+  }
+  function rolePromptText() {
+    const c = current();
+    const st = c ? roleState(c) : null;
+    const phase = st && st.approved ? 'esecuzione' : 'piano';
+    return '\n\nLAVORO A RUOLI (attivo in questa chat; idea reimplementata in piccolo): Pianificatore → approvazione dell\'utente → Esecutore → Revisore.' +
+      (phase === 'piano'
+        ? '\nOra sei il PIANIFICATORE: puoi leggere e cercare, ma NON scrivere nulla (l\'app rifiuta le scritture finché il piano non è approvato, anche se le chiami). ' +
+          'Scrivi il piano con update_plan (passi uno per riga, criteri di «fatto» nel campo criteria, memoria di lavoro nel campo memory se utile), poi rispondi con un riassunto breve del piano e fermati: l\'app chiederà all\'utente di approvarlo.'
+        : '\nIl piano è stato APPROVATO dall\'utente e ora sei l\'ESECUTORE: esegui il piano approvato un passo alla volta, aggiorna update_plan man mano, fai le verifiche dichiarate nei criteri e chiudi con le prove. ' +
+          'A fine lavoro un Revisore (secondo modello, se configurato) controllerà criteri, file toccati e prove.');
+  }
+  /** Blocco scritture del Pianificatore: '' se si può scrivere, altrimenti il motivo per il modello. */
+  function roleWriteBlock(c, tc) {
+    if (!settings.roleMode || !c || !isWriteTool(tc.name, tc.args)) return '';
+    const st = roleState(c);
+    if (st && st.approved) return '';
+    return 'Non ho fatto nulla: lavoro a ruoli, sei il Pianificatore e il piano non è ancora approvato dall\'utente, quindi l\'app blocca le scritture («' + tc.name + '» compresa). ' +
+      'Scrivi prima il piano con update_plan (passi e criteri di «fatto»), poi fermati: l\'app chiederà l\'approvazione e solo dopo potrai eseguire.';
+  }
+  function planApprovalDetails(scan) {
+    const steps = scan.plan && Array.isArray(scan.plan.steps) ? scan.plan.steps : [];
+    return 'Passi:\n' + steps.map((x) => '• ' + String((x && x.text) || '')).join('\n') +
+      '\n\nCriteri di «fatto»:\n' + scan.criteria.map((x) => '• ' + String((x && x.text) || '') + ' (verifica: ' + String((x && x.verify) || 'altro') + ')').join('\n') +
+      '\n\nConsenti = Mia esegue questo piano (le singole modifiche chiederanno comunque conferma). Rifiuta = nessuna scrittura, gli dici cosa cambiare.';
+  }
+  /** Revisore finale: secondo modello di ripiego diverso dal principale, solo se ci sono state scritture. */
+  async function finalReview(c, finalText) {
+    const st = roleState(c);
+    const scan = taskScan(c, st ? st.task : roleTaskIndex(c));
+    if (!scan.writes) return null;
+    setRoleState(c, { phase: 'revisione' });
+    const pick = (settings.fallbacks || []).find((f) => isConfigured(f) && !(f.provider === settings.provider && f.model === profile(settings.provider).model));
+    if (!pick)
+      return { attention: false, text: '🤖 **Revisore**: nessun secondo modello di ripiego configurato, quindi la revisione finale non è stata fatta (aggiungine uno in Impostazioni → Modelli di ripiego).' };
+    const taskMsg = st && c.messages[st.task] ? String(c.messages[st.task].content || '') : '';
+    const sensitive = scan.written.filter((f) => sensitivePath(f));
+    const prompt =
+      'Sei il Revisore di un lavoro appena finito da un altro assistente AI (Mia). Controlla solo: i criteri di «fatto» risultano rispettati e verificati con prove? I file toccati sono quelli giusti? Manca qualcosa o c\'è un rischio?\n\n' +
+      '## Richiesta dell\'utente\n' + taskMsg.slice(0, 2000) + '\n\n' +
+      '## Piano e criteri\n' + planApprovalDetails(scan).slice(0, 3000) + '\n\n' +
+      '## File toccati\n' + (scan.written.join(', ') || '(nessun percorso registrato)') +
+      (sensitive.length ? '\n⚠️ File delicati toccati: ' + sensitive.join(', ') + ' (controlla anche conseguenze nascoste: build, permessi, icone, telefono).' : '') + '\n\n' +
+      '## Risposta finale dell\'Esecutore\n' + String(finalText || '').slice(0, 4000) + '\n\n' +
+      'Rispondi in italiano, al massimo 5 righe, iniziando con «OK» oppure con «ATTENZIONE» e il problema (con la correzione esatta, se serve). Non inventare verifiche che non vedi nelle prove.';
+    try {
+      const out = await P.chat(chatConfig(pick), [{ role: 'user', content: prompt }], null, {});
+      const text = String(out || '').trim().slice(0, 2000);
+      return { attention: /^\W*attenzione\b/i.test(text), raw: text, text: '🤖 **Revisore (' + modelLabel(pick.provider, pick.model) + ')**: ' + text };
+    } catch (e) {
+      return { attention: false, text: '🤖 **Revisore (' + modelLabel(pick.provider, pick.model) + ')**: revisione finale non riuscita: ' + P.friendlyError(e, modelLabel(pick.provider, pick.model)) };
+    }
+  }
+
+  // ─── Checkpoint del lavoro (punto 3 idee) ─────────────────
+  // Fotografia strutturata salvata nella chat (c.checkpoints, ultimi 30) dopo
+  // il piano approvato (o rifiutato), ogni scrittura confermata e ogni altra
+  // conferma dell'utente (anche negata o rimandata): passo, file toccati nel
+  // compito, stato dei criteri e memoria di lavoro. Persistenza immediata a
+  // ogni checkpoint; la ripresa automatica li dichiara e l'ultimo entra nel
+  // prompt, così Mia riparte dal punto giusto senza rifare le scritture fatte.
+  function criteriaState(scan) {
+    return (scan.criteria || []).slice(0, 20).map((cr) => {
+      const tools = VERIFY_TOOLS[cr && cr.verify] || [];
+      return {
+        text: String((cr && cr.text) || '').slice(0, 300),
+        verify: String((cr && cr.verify) || 'altro'),
+        verificata: !!(scan.writes && tools.length && scan.evidence.some((e) => e.at > scan.lastWrite && tools.includes(e.name)))
+      };
+    });
+  }
+  function addCheckpoint(c, kind, step) {
+    if (!c) return null;
+    const from = roleTaskIndex(c);
+    const scan = taskScan(c, from);
+    const wm = c.workMemory && typeof c.workMemory === 'object' ? c.workMemory : null;
+    const arr = (a) => (Array.isArray(a) ? a.slice(0, 20).map((x) => String(x).slice(0, 300)) : []);
+    const cp = {
+      at: Date.now(),
+      kind: String(kind || 'conferma'),
+      step: String(step || '').slice(0, 200),
+      task: from,
+      msgIndex: c.messages.length - 1,
+      phase: (c.roleState && c.roleState.phase) || '',
+      files: scan.written.slice(0, 30),
+      criteria: criteriaState(scan),
+      workMemory: wm ? { goal: String(wm.goal || '').slice(0, 300), facts: arr(wm.facts), decisions: arr(wm.decisions), next: arr(wm.next), updated: wm.updated || 0 } : null
+    };
+    c.checkpoints = (Array.isArray(c.checkpoints) ? c.checkpoints : []).concat(cp).slice(-30);
+    c.updated = Date.now();
+    persistConvs(); // subito: se l'app viene chiusa, il checkpoint c'è già
+    return cp;
+  }
+  /** Ultimo checkpoint del compito corrente (null se è di un compito precedente). */
+  function lastCheckpoint(c) {
+    if (!c || !Array.isArray(c.checkpoints) || !c.checkpoints.length) return null;
+    const cp = c.checkpoints[c.checkpoints.length - 1];
+    for (let i = (cp.msgIndex || 0) + 1; i < c.messages.length; i++) {
+      const m = c.messages[i];
+      if (m.role === 'user' && !m.appGate && String(m.content || '').trim().length >= 40) return null; // nuovo compito vero
+    }
+    return cp;
+  }
+  /** Riassunto di una riga dell'ultimo checkpoint, per la ripresa automatica. */
+  function checkpointSummary(c) {
+    const cp = lastCheckpoint(c);
+    if (!cp) return '';
+    return cp.step + (cp.files && cp.files.length ? ' (file toccati: ' + cp.files.join(', ') + ')' : '');
+  }
+  function checkpointPromptText() {
+    const c = current();
+    const cp = c ? lastCheckpoint(c) : null;
+    if (!cp) return '';
+    const crit = (cp.criteria || []).map((x) => '- ' + x.text + ' [' + (x.verificata ? 'verificato' : 'da verificare') + ']').join('\n');
+    return '\n\nULTIMO CHECKPOINT DI QUESTA CHAT (salvato dall\'app il ' + new Date(cp.at).toLocaleString('it-IT') + ', tipo: ' + cp.kind + (cp.phase ? ', fase ruoli: ' + cp.phase : '') + '):' +
+      '\nPasso: ' + cp.step +
+      (cp.files && cp.files.length ? '\nFile già toccati in questo compito: ' + cp.files.join(', ') : '') +
+      (crit ? '\nCriteri di «fatto» a quel punto:\n' + crit : '') +
+      '\nSe stai riprendendo un lavoro interrotto, riparti da qui: non rifare le scritture già fatte, controlla lo stato vero con gli strumenti prima di continuare.';
+  }
+
   /** Registro locale degli errori: alimenta le lezioni proposte nelle Impostazioni. */
   function logAgentError(tool, content, model) {
     try {
@@ -341,8 +545,8 @@
   async function runOneTool(tc, ctl, c) {
     const tool = Tools.get(tc.name);
     if (!tool) return { ok: false, content: 'Strumento sconosciuto: ' + tc.name };
-    if (!Tools.presetAllows(tc.name, settings.toolPreset))
-      return { ok: false, content: 'Strumento «' + tc.name + '» non disponibile con il preset «' + settings.toolPreset + '» scelto nelle Impostazioni: non ho fatto nulla. Usa solo gli strumenti elencati.' };
+    if (!Tools.presetAllows(tc.name, effectiveToolPreset()))
+      return { ok: false, content: 'Strumento «' + tc.name + '» non disponibile con il preset «' + effectiveToolPreset() + '» di questa chat: non ho fatto nulla. Usa solo gli strumenti elencati.' };
     if (tc.argsError)
       return {
         ok: false,
@@ -350,9 +554,13 @@
           ? 'La chiamata è stata TAGLIATA perché la tua risposta era troppo lunga per questo modello: non ho fatto nulla. Scrivi i file lunghi a pezzi: github_write_file con partial=true e la prima parte, poi github_append_file con 100–150 righe per volta (last=true sull\'ultima).'
           : 'Argomenti non validi (JSON malformato): riprova.'
       };
+    const roleBlocked = roleWriteBlock(c, tc);
+    if (roleBlocked) return { ok: false, content: roleBlocked };
     const noPlan = planCheck(c, tc);
     if (noPlan) return { ok: false, content: noPlan };
     const ctx = toolContext(ctl.signal);
+    let innerConfirmed = false; // seconda conferma chiesta dallo strumento stesso (es. file che si riduce molto)
+    ctx.confirm = async (d) => { const y = await askConfirm(d); if (y === true) innerConfirmed = true; return y; };
     try {
       tc.args = Tools.applyBranch(tc.name, Tools.applyScope(tc.name, tc.args, ctx), ctx); // owner/repo, altri repository rifiutati, branch di lavoro
     } catch (e) {
@@ -366,12 +574,14 @@
     // aggiunte allo stesso file: si può consentire una volta per tutte le parti di questo lavoro
     const sameKey = tc.name === 'github_append_file' ? String(tc.args.owner) + '/' + String(tc.args.repo) + '/' + String(tc.args.path) : '';
     const preAllowed = sameKey && activeRun && activeRun.allowed && activeRun.allowed.has(sameKey);
+    let confirmedByUser = false;
     if (Tools.needsConfirm(tc.name, tc.args) && !preAllowed) {
       const asked = askConfirm(Object.assign({ ask: true, allowSame: !!sameKey }, d));
       const extra = { done: false, check: null, diff: null };
       api.setReviewCtx({ tc, extra, asked: false });
       confirmExtras(tc, ctx, extra); // differenze e prova del codice arrivano mentre il riquadro è aperto
       const yes = await asked;
+      if (yes === true) confirmedByUser = true;
       extra.done = true;
       opinion = extra.opinion || '';
       if (yes === true && sameKey && $('#confirmAllow').checked && activeRun) (activeRun.allowed = activeRun.allowed || new Set()).add(sameKey);
@@ -380,6 +590,7 @@
           ok: false,
           denied: true,
           deferred: true,
+          confirmed: false,
           content:
             'L\'utente vuole chiedere il parere di un\'altra app prima di questa modifica: NON è stata fatta. Fermati qui: non chiamare altri strumenti. ' +
             'Rispondi in una riga che aspetti: l\'utente scriverà «procedi» (allora rifai esattamente la stessa chiamata) oppure ti manderà il parere o delle correzioni.'
@@ -397,10 +608,10 @@
     ctx.onCommit = (cm) => commits.push(cm);
     try {
       const out = await Tools.run(tc.name, tc.args, ctx);
-      return { ok: true, content: out.text + (opinion ? '\n\n[L\'utente ha consentito la modifica dopo aver letto il parere di un\'altra app: «' + opinion.slice(0, 1000) + '»]' : ''), files: out.files, commits };
+      return { ok: true, confirmed: !!(preAllowed || innerConfirmed || confirmedByUser), content: out.text + (opinion ? '\n\n[L\'utente ha consentito la modifica dopo aver letto il parere di un\'altra app: «' + opinion.slice(0, 1000) + '»]' : ''), files: out.files, commits };
     } catch (e) {
-      if (e && e.name === 'AbortError') return { ok: false, content: 'Interrotto dall\'utente.', commits };
-      return { ok: false, content: 'Errore: ' + ((e && e.message) || e), commits };
+      if (e && e.name === 'AbortError') return { ok: false, confirmed: !!(preAllowed || innerConfirmed || confirmedByUser), content: 'Interrotto dall\'utente.', commits };
+      return { ok: false, confirmed: !!(preAllowed || innerConfirmed || confirmedByUser), content: 'Errore: ' + ((e && e.message) || e), commits };
     }
   }
 
@@ -486,7 +697,7 @@
 
   /** Secondo modello revisore: solo modifiche rischiose, solo se attivo nelle Impostazioni. */
   async function autoReview(tc, extra, diff, pv) {
-    if (!settings.autoReview || extra.done || extra.opinion) return;
+    if ((!settings.autoReview && !settings.roleMode) || extra.done || extra.opinion) return; // con i ruoli il Revisore guarda anche le modifiche rischiose/delicate in conferma
     const d = Tools.describe(tc.name, tc.args);
     const risky = d.danger || pv.after == null || diff.del >= 20 || !!sensitivePath(tc.args && tc.args.path);
     if (!risky) return;
@@ -585,6 +796,10 @@
       if (res.commits && res.commits.length) tm.commits = res.commits;
       c.messages.push(tm);
       c.updated = Date.now();
+      // checkpoint: scrittura confermata, altra conferma, rifiuto o «decido dopo»
+      if (res.confirmed && res.ok) addCheckpoint(c, isWriteTool(tc.name, tc.args) ? 'scrittura' : 'conferma', d.title);
+      else if (res.confirmed && !res.ok) addCheckpoint(c, 'conferma', d.title + ' (non riuscita)');
+      else if (res.denied) addCheckpoint(c, res.deferred ? 'conferma-rimandata' : 'conferma-negata', d.title);
       onProgress();
     }
     if (ctl.signal.aborted) throw abortError();
@@ -749,7 +964,7 @@
           ]),
           ctl.signal
         );
-        tools = Tools.definitions({ preferConnectors: settings.preferMcpWeb !== false, preset: settings.toolPreset });
+        tools = Tools.definitions({ preferConnectors: settings.preferMcpWeb !== false, preset: effectiveToolPreset() });
         const extra = await P.raceAbort(agentPrompt(ctl.signal, tools), ctl.signal);
         if (ctl.signal.aborted) throw abortError();
         attempts.forEach((a) => (a.systemPrompt = (a.systemPrompt || '') + '\n\n' + extra));
@@ -858,6 +1073,54 @@
         if (usedFallback) toast('Ha risposto ' + tag + ' perché ' + cfg.model + ' era occupato');
         partial = '';
         if (!result.toolCalls.length) {
+          // lavoro a ruoli, fase Pianificatore: senza piano+criteri si rimanda una volta;
+          // con il piano si chiede l'approvazione all'utente e solo dopo si esegue
+          if (agent && settings.roleMode) {
+            const rs = roleState(c);
+            if (rs && !rs.approved) {
+              const scan = taskScan(c, rs.task);
+              if (!scan.plan || !scan.criteria.length) {
+                if (!run.rolePlanGateUsed && step < STEPS - 1) {
+                  run.rolePlanGateUsed = true;
+                  c.messages.push({
+                    role: 'user',
+                    appGate: true,
+                    content: '[Lavoro a ruoli] Sei il Pianificatore: prima di chiudere scrivi il piano con update_plan, con i passi e i criteri di «fatto» (campo criteria). Niente scritture: l\'app le blocca finché l\'utente non approva il piano. Poi rispondi con un riassunto breve e fermati.'
+                  });
+                  renderMessages();
+                  bubble = addStreamBubble();
+                  continue;
+                }
+                setRoleState(c, { phase: 'piano', approved: false });
+                msg.content += '\n\n⚠️ **Lavoro a ruoli**: piano o criteri mancanti, nessuna scrittura è stata fatta e il piano non è approvato.';
+                break;
+              }
+              renderMessages();
+              const yes = await askConfirm({ title: 'Approva il piano? (Pianificatore → Esecutore)', details: planApprovalDetails(scan) });
+              if (ctl.signal.aborted) throw abortError();
+              if (!yes) {
+                setRoleState(c, { phase: 'piano', approved: false, rejectedAt: Date.now() });
+                addCheckpoint(c, 'piano-rifiutato', 'Piano non approvato dall\'utente');
+                msg.content += '\n\n⏸ **Piano non approvato**: nessuna scrittura è stata fatta. Dimmi cosa cambiare nel piano e lo rivedo.';
+                renderMessages();
+                break;
+              }
+              setRoleState(c, { phase: 'esecuzione', approved: true, approvedAt: Date.now() });
+              addCheckpoint(c, 'piano-approvato', 'Piano approvato dall\'utente');
+              if (step >= STEPS - 1) {
+                msg.content += '\n\n✅ **Piano approvato**: scrivi «continua» e lo eseguo.';
+                break;
+              }
+              c.messages.push({
+                role: 'user',
+                appGate: true,
+                content: '[Piano approvato dall\'utente] Ora sei l\'ESECUTORE: esegui il piano approvato un passo alla volta (le scritture ora sono sbloccate, le conferme restano), aggiorna update_plan man mano, fai le verifiche dichiarate nei criteri e chiudi con le prove (file toccati, verifiche con esito, cosa resta non verificato). A fine lavoro il Revisore controllerà il risultato.'
+              });
+              renderMessages();
+              bubble = addStreamBubble();
+              continue;
+            }
+          }
           const gate = agent ? verifyGate(c, msg.content) : null;
           if (gate && !run.gateUsed && step < STEPS - 1) {
             run.gateUsed = true;
@@ -873,6 +1136,32 @@
             continue;
           }
           if (gate) msg.content += '\n\n⚠️ **Verifiche mancanti (controllo dell\'app):** ' + gate.missing.join('; ') + '.';
+          // lavoro a ruoli, fase Revisore: secondo modello a fine lavoro con scritture;
+          // se dice ATTENZIONE, l'Esecutore corregge una volta e poi si rivede
+          if (agent && settings.roleMode) {
+            const rs = roleState(c);
+            if (rs && rs.approved) {
+              renderMessages();
+              const review = await finalReview(c, msg.content);
+              if (ctl.signal.aborted) throw abortError();
+              if (review) {
+                msg.content += '\n\n' + review.text;
+                if (review.attention && !run.reviewBounced && step < STEPS - 1) {
+                  run.reviewBounced = true;
+                  setRoleState(c, { phase: 'esecuzione' });
+                  c.messages.push({
+                    role: 'user',
+                    appGate: true,
+                    content: '[Revisore] Il Revisore ha segnalato un problema: «' + String(review.raw || '').slice(0, 2000) + '». Sei di nuovo l\'ESECUTORE: controlla nei file se ha ragione, correggi se serve, rifai le verifiche dei criteri e rispondi di nuovo con le prove. Se il Revisore sbaglia, spiegalo con le prove.'
+                  });
+                  renderMessages();
+                  bubble = addStreamBubble();
+                  continue;
+                }
+              }
+              setRoleState(c, { phase: 'fatto' });
+            }
+          }
           break;
         }
 
@@ -974,6 +1263,6 @@
 
   const REPO_RE = /^[\w.-]+\/[\w.-]+$/; // qui sopra perché serve anche a app-stats.js
 
-    return { maxSteps, stopAll, askConfirm, answerConfirm, abortError, toolContext, askOtherApp, setOpinion, addStreamBubble, runAssistant, REPO_RE, pausedModels };
+    return { maxSteps, stopAll, askConfirm, answerConfirm, abortError, toolContext, askOtherApp, setOpinion, addStreamBubble, runAssistant, REPO_RE, pausedModels, checkpointSummary };
   };
 })(window);

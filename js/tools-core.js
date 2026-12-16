@@ -539,18 +539,43 @@
 
   def('memory', {
     description:
-      'Memoria personale dell\'utente (fatti stabili: nome, preferenze, progetti), aggiunta a ogni conversazione. «add» aggiunge una riga, «list» la elenca, «remove» toglie le righe che contengono il testo dato. Salva solo ciò che l\'utente chiede di ricordare o che è chiaramente stabile; mai password o dati sensibili.',
+      'Memoria personale dell\'utente, aggiunta a ogni conversazione. Con «block» (fatti, preferenze o progetti) lavori sulla memoria a blocchi; senza, sulla Memoria libera riga per riga. «add» propone di salvare una voce: l\'app chiede SEMPRE conferma all\'utente prima di salvare, quindi non chiedere conferma a parole e non dire che hai salvato finché lo strumento non conferma. «list» elenca, «remove» toglie le voci che contengono il testo dato. Proponi solo ciò che l\'utente chiede di ricordare o che è chiaramente stabile; mai password o dati sensibili.',
     parameters: {
       type: 'object',
       properties: {
         action: { type: 'string', enum: ['add', 'list', 'remove'], description: 'Azione da eseguire.' },
+        block: { type: 'string', enum: ['fatti', 'preferenze', 'progetti'], description: 'Blocco della memoria personale (facoltativo: senza, Memoria libera).' },
         text: { type: 'string', description: 'Il fatto da ricordare (add) o parte del testo da togliere (remove).' }
       },
       required: ['action']
     },
     write: (a) => a.action === 'add' || a.action === 'remove',
-    title: (a) => (a.action === 'add' ? 'Ricorda: «' + str(a.text) + '»' : a.action === 'remove' ? 'Dimentica: «' + str(a.text) + '»' : 'Mostra la memoria'),
+    title: (a) => (a.action === 'add' ? 'Salvare in memoria' + (a.block ? ' (' + a.block + ')' : '') + ': «' + str(a.text) + '»?' : a.action === 'remove' ? 'Dimentica: «' + str(a.text) + '»' : 'Mostra la memoria'),
     async run(args, ctx) {
+      // memoria a blocchi: stessa conferma dell'app (write), mai salvataggio silenzioso
+      if (args.block) {
+        if (!['fatti', 'preferenze', 'progetti'].includes(args.block)) throw new Error('Blocco non valido: usa fatti, preferenze o progetti.');
+        if (!ctx.getPersonalMemory || !ctx.setPersonalMemory) throw new Error('Memoria a blocchi non disponibile.');
+        const mem = ctx.getPersonalMemory();
+        const list = Array.isArray(mem[args.block]) ? mem[args.block] : [];
+        if (args.action === 'list') return list.length ? list.map((l) => '• ' + l).join('\n') : 'Il blocco «' + args.block + '» è vuoto.';
+        const text = need(args, 'text').trim().replace(/\s+/g, ' ').slice(0, 300);
+        if (args.action === 'add') {
+          if (list.some((l) => l.toLowerCase() === text.toLowerCase())) return 'Già in memoria (' + args.block + '): ' + text;
+          if (list.length >= 50) throw new Error('Blocco «' + args.block + '» pieno: togli qualche voce prima.');
+          mem[args.block] = list.concat(text);
+          ctx.setPersonalMemory(mem);
+          return 'Salvato in memoria (' + args.block + '), con l\'approvazione dell\'utente: ' + text;
+        }
+        if (args.action === 'remove') {
+          const keep = list.filter((l) => !l.toLowerCase().includes(text.toLowerCase()));
+          if (keep.length === list.length) return 'Nessuna voce di «' + args.block + '» contiene «' + text + '».';
+          mem[args.block] = keep;
+          ctx.setPersonalMemory(mem);
+          return 'Tolte ' + (list.length - keep.length) + ' voci da «' + args.block + '».';
+        }
+        throw new Error('Azione non valida: usa add, list o remove.');
+      }
       if (!ctx.getMemory) throw new Error('Memoria non disponibile.');
       const lines = ctx.getMemory().split('\n').map((l) => l.trim()).filter(Boolean);
       if (args.action === 'list') return lines.length ? lines.map((l) => '• ' + l).join('\n') : 'La memoria è vuota.';
@@ -569,6 +594,32 @@
         return 'Tolte ' + (lines.length - keep.length) + ' righe dalla memoria.';
       }
       throw new Error('Azione non valida: usa add, list o remove.');
+    }
+  });
+
+  // ─── Documenti interrogabili (libreria locale, punto 5) ──
+  def('search_documents', {
+    description:
+      'Cerca nei documenti che l\'utente ha salvato nella libreria locale di Mia (Impostazioni → Documenti interrogabili): restituisce i pezzi più pertinenti per parole chiave, ognuno con la sua fonte. ' +
+      'Usalo quando la domanda riguarda il contenuto di quei documenti. Nella risposta cita SEMPRE la fonte di ogni informazione presa dai pezzi (titolo del documento e numero del pezzo, es. [Fonte: titolo — pezzo 2]); se i pezzi non bastano, dillo invece di inventare.',
+    parameters: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Parole chiave della domanda (poche parole significative).' },
+        limit: { type: 'integer', description: 'Quanti pezzi restituire (1-8, predefinito 5).' }
+      },
+      required: ['query']
+    },
+    title: (a) => 'Cerca nei documenti: «' + oneLine(a.query, 80) + '»',
+    async run(args, ctx) {
+      const q = need(args, 'query');
+      const docs = ctx.getDocuments ? ctx.getDocuments() : [];
+      if (!docs.length) return 'La libreria documenti è vuota: l\'utente può aggiungere documenti in Impostazioni → Istruzioni, memoria e aspetto → Documenti interrogabili.';
+      if (!global.MiaPersonal || !global.MiaPersonal.searchDocuments) throw new Error('Libreria documenti non disponibile.');
+      const hits = global.MiaPersonal.searchDocuments(docs, q, args.limit);
+      if (!hits.length) return 'Nessun pezzo dei ' + docs.length + ' documenti contiene le parole cercate («' + oneLine(q, 80) + '»). Dillo all\'utente: non inventare il contenuto dei documenti.';
+      return 'Pezzi pertinenti dalla libreria locale. Cita la fonte di ogni informazione (titolo e pezzo) e non aggiungere fatti che i pezzi non dicono:\n\n' +
+        hits.map((h) => '[Fonte: ' + h.title + ' — pezzo ' + h.index + '/' + h.of + (h.source ? ' (' + h.source + ')' : '') + ']\n' + clip(h.text, 1500)).join('\n\n');
     }
   });
 

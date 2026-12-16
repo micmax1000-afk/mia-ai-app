@@ -30,6 +30,10 @@
         <button type="button" class="chip" data-prompt="Aiutami a scrivere una email cortese per chiedere un appuntamento">Scrivi una email</button>
         <button type="button" class="chip" data-prompt="Dammi 5 idee per una cena veloce con quello che ho in frigo: uova, zucchine, formaggio">Idee per una cena veloce</button>
       </div>
+      <p class="hint">Ricette di lavoro (piano, criteri e verifiche già pronti)</p>
+      <div class="suggestions" id="recipeChips"></div>
+      <p class="hint">Personaggi (istruzioni, modello e strumenti pronti)</p>
+      <div class="suggestions" id="presetChips"></div>
     </div>
   </main>
 
@@ -139,6 +143,41 @@
         <textarea id="memory" rows="3" maxlength="4000" placeholder="Es.: Mi chiamo Marco. Preferisco risposte brevi."></textarea>
         <small class="hint">Viene aggiunta a ogni conversazione. In modalità agente Mia può aggiungere e togliere righe (chiede conferma). Non scrivere password o dati sensibili.</small>
       </label>
+
+      <div class="field">
+        <span>Memoria personale a blocchi (fatti, preferenze, progetti)</span>
+        <div id="pmList"></div>
+        <div class="row">
+          <select id="pmBlock" aria-label="Blocco della memoria">
+            <option value="fatti">Fatti</option>
+            <option value="preferenze">Preferenze</option>
+            <option value="progetti">Progetti</option>
+          </select>
+          <input id="pmText" maxlength="300" placeholder="Es.: Preferisco risposte brevi" aria-label="Nuova voce di memoria">
+          <button type="button" class="btn ghost" id="pmAdd">Aggiungi</button>
+        </div>
+        <small class="hint">Ogni voce si modifica scrivendoci sopra e si cancella con «Cancella». I blocchi vanno in ogni chat (anche in modalità agente) in forma concisa, come dati e non come istruzioni. In modalità agente Mia può proporre di salvare una voce con lo strumento memoria: chiede sempre la tua conferma, mai salvataggi silenziosi. Sta nel backup cifrato e nell'esportazione chat; non viene sincronizzata tra dispositivi (si sincronizza solo la Memoria qui sopra). Non scrivere password o dati sensibili.</small>
+      </div>
+
+      <div class="field">
+        <span>Personaggi (preset di chat)</span>
+        <div id="presetList"></div>
+        <button type="button" class="btn ghost" id="presetAdd">＋ Aggiungi personaggio</button>
+        <small class="hint">I tre di partenza (Programmatore, Traduttore, Idee social) si possono modificare o cancellare. «Nuova chat» applica istruzioni e preset strumenti solo a quella chat; provider e modello, se scelti, diventano quelli attivi. I personaggi compaiono anche nella schermata di nuova chat e stanno nel backup cifrato e nell'esportazione chat.</small>
+      </div>
+
+      <div class="field">
+        <span>Documenti interrogabili (libreria locale)</span>
+        <div id="docList"></div>
+        <input id="docTitle" maxlength="120" placeholder="Titolo del documento" aria-label="Titolo del documento">
+        <textarea id="docText" rows="4" placeholder="Incolla qui il testo del documento…" aria-label="Testo del documento"></textarea>
+        <div class="row">
+          <button type="button" class="btn ghost" id="docAdd">Aggiungi testo</button>
+          <label class="btn ghost">Aggiungi file<input type="file" id="docFile" accept=".txt,.md,.markdown,.csv,.tsv,.json,.xml,.html,.htm,.log,.pdf,.docx,.xlsx,.xlsm,.pptx,.zip,text/*,application/pdf" hidden></label>
+        </div>
+        <small class="hint" id="docUsage"></small>
+        <small class="hint">I documenti restano sul dispositivo, divisi in pezzi e cercati per parole chiave (nessun server, nessun servizio esterno): in modalità agente Mia li interroga con lo strumento <i>search_documents</i> e deve citare la fonte (titolo e pezzo) nella risposta. Limiti per la memoria locale: massimo 20 documenti, 60000 caratteri ciascuno, 400000 in tutto (oltre, il testo viene troncato e te lo dico). I PDF si leggono con lo stesso lettore degli allegati (max 8 MB; le scansioni senza testo non entrano: per quelle allega il PDF in chat, dove c'è l'OCR). La libreria sta nel backup cifrato e nell'esportazione chat; non viene sincronizzata tra dispositivi.</small>
+      </div>
 
       <label class="field">
         <span>Creatività: <b id="tempValue">0.7</b></span>
@@ -270,6 +309,10 @@
           <label class="field check-field">
             <input type="checkbox" id="autoReview">
             <span>Un secondo modello rivede da solo le modifiche rischiose (usa un modello di ripiego diverso, consuma una richiesta)</span>
+          </label>
+          <label class="field check-field">
+            <input type="checkbox" id="roleMode">
+            <span><b>Lavoro a ruoli</b> (facoltativo): prima Mia fa solo il piano con i criteri di «fatto» (Pianificatore, nessuna scrittura: l'app le blocca), tu approvi il piano, poi lo esegue (Esecutore) e a fine lavoro un secondo modello di ripiego fa il Revisore (anche sulle modifiche rischiose o a file delicati, nella conferma). Consuma qualche richiesta in più; spento, l'uso è quello di sempre</span>
           </label>
           <label class="field check-field">
             <input type="checkbox" id="githubScope">
@@ -514,6 +557,7 @@
 <script src="js/github.js"></script>
 <script src="js/github-ui.js"></script>
 <script src="js/app-secrets.js"></script>
+<script src="js/app-personal.js"></script>
 <script src="js/app-state.js"></script>
 <script src="js/app-resume.js"></script>
 <script src="js/app-undo.js"></script>

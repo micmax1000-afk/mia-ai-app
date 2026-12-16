@@ -588,7 +588,7 @@
   const PRESET_TOOLS = {
     lettura: (t) => !t.write && !/^(create_|generate_image$|memory$|notes$)/.test(t.name),
     github: (t) => t.name.startsWith('github_') || t.name === 'update_plan',
-    file: (t) => /^(create_|generate_image|run_|notes$|update_plan$|web_search$|read_webpage$)/.test(t.name)
+    file: (t) => /^(create_|generate_image|run_|notes$|update_plan$|web_search$|read_webpage$|search_documents$|browse_web$)/.test(t.name)
   };
   function presetAllows(name, preset) {
     const fn = PRESET_TOOLS[preset];
