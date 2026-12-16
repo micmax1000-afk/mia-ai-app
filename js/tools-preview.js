@@ -214,6 +214,16 @@
       let list = files.map((f) => f.path + ' (' + kb(f.size) + ')').join('\n');
       if (list.length > 2500) list = files.slice(0, 120).map((f) => f.path).join('\n') + '\n[…altri ' + Math.max(0, files.length - 120) + ' file…]';
       v = 'Mappa del progetto «' + sel + '» (branch ' + br + ', ' + files.length + ' file' + (tree.truncated ? ', elenco incompleto' : '') + '):\n' + list;
+      // progetto Capacitor? si guarda l'elenco file e, se c'è, package.json (una lettura per mappa, in cache 10 minuti)
+      let capacitor = files.some((f) => /(^|\/)capacitor\.config\.(json|ts|js)$/.test(f.path));
+      const pkg = files.find((f) => f.path === 'package.json' && f.size < 200000);
+      if (!capacitor && pkg) {
+        try {
+          const d = await gh(ctx, base + '/contents/' + encPath(pkg.path));
+          capacitor = /@capacitor\//.test(base64ToUtf8(d.content));
+        } catch (_) {}
+      }
+      if (capacitor) v += '\nProgetto Capacitor rilevato (capacitor.config o dipendenze @capacitor/* in package.json).';
       // i file di codice più grandi: solo le voci di primo livello (per sapere dove sono i dati senza leggerli)
       await warmAcorn();
       const big = files.filter((f) => /\.(js|json)$/i.test(f.path) && f.size > 200 && f.size < 400000).sort((x, y) => y.size - x.size).slice(0, 3);

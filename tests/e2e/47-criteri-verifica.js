@@ -39,7 +39,7 @@ const fc = (name,args) => [{functionCall:{name,args}, thoughtSignature:'SIG'}];
   // Scenario 1: il modello chiude senza verificare, l'app lo rimanda, lui rilegge e chiude
   script = [plan, writeA, writeB, [{text:'Fatto tutto.'}],
     fc('github_read_file',{owner:'mario',repo:'app',path:'A.md'}),
-    [{text:'Verificato: A.md contiene il testo giusto.'}]];
+    [{text:'Verificato: A.md contiene il testo giusto e B.md è stato creato.'}]];
   await page.fill('#input','crea A.md e B.md con i contenuti indicati nel piano di lavoro'); await page.click('#sendBtn');
   for (let i=0;i<2;i++){ await page.waitForSelector('#confirm:not([hidden])',{timeout:10000}); await page.click('#confirmYes'); }
   await page.waitForSelector('.bubble:has-text("Verificato: A.md")',{timeout:15000});
