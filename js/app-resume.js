@@ -6,7 +6,7 @@
   'use strict';
 
   global.MiaAppResume = function (api) {
-    const { settings,RESUME_WINDOW,toast,current,isConfigured,nativePlugin,resumeCount,runAssistant } = api;
+    const { settings,RESUME_WINDOW,toast,current,isConfigured,nativePlugin,resumeCount,runAssistant,checkpointSummary } = api;
 
   // ─── Schermo acceso mentre Mia lavora ─────────────────────
   // Su Android si usa il plugin KeepAwake (se presente), altrimenti la funzione standard del browser (Screen Wake Lock).
@@ -68,7 +68,8 @@
     if (!last || !last.error || !last.resumable || !isConfigured()) return;
     if ((resumeCount[c.id] || 0) >= 3) return;
     resumeCount[c.id] = (resumeCount[c.id] || 0) + 1;
-    toast('Riprendo il lavoro (' + resumeCount[c.id] + '/3)…');
+    const cp = checkpointSummary ? checkpointSummary(c) : '';
+    toast(cp ? 'Riprendo dal checkpoint: ' + cp + ' (' + resumeCount[c.id] + '/3)…' : 'Riprendo il lavoro (' + resumeCount[c.id] + '/3)…');
     runAssistant(c);
   }
   function scheduleResume(ms) {
@@ -92,7 +93,8 @@
       if (!last) return;
     }
     if (last.role !== 'tool' && last.role !== 'user') return;
-    toast('Riprendo il lavoro interrotto…');
+    const cp = checkpointSummary ? checkpointSummary(c) : '';
+    toast(cp ? 'Riprendo dal checkpoint: ' + cp + '…' : 'Riprendo il lavoro interrotto…');
     setTimeout(() => !api.isBusy() && runAssistant(c), 800);
   }
 

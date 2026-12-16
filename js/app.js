@@ -42,7 +42,8 @@
     toolPreset: 'tutti', // preset strumenti: tutti | lettura | github | file
     errorLog: [], // registro locale degli errori dell'agente [{tool, error, count, last}]
     lessons: {}, // lezioni approvate dall'utente: { 'owner/repo': [{text, tool, created}], '': [globali] }
-    autoReview: false, // un secondo modello (di ripiego) rivede da solo le modifiche rischiose nella conferma // preset strumenti: tutti | lettura | github | file
+    autoReview: false, // un secondo modello (di ripiego) rivede da solo le modifiche rischiose nella conferma
+    roleMode: false, // lavoro a ruoli facoltativo: Pianificatore (piano+criteri, niente scritture) → approvazione → Esecutore → Revisore
     agentEnabled: false, // modalità agente: il modello può usare gli strumenti (GitHub, web, note, file, codice)
     githubToken: '',
     githubRepo: '', // repository predefinito (Impostazioni → GitHub); ogni chat ha poi il suo (c.repo)
@@ -60,6 +61,7 @@
     searchProvider: 'gemini', // ricerca web: 'gemini' (Google, con la chiave Gemini) | 'ddg' | 'tavily' | 'serper' | 'exa' | '' (disattivata)
     searchKey: '',
     memory: '', // «Memoria»: fatti sull'utente (uno per riga) aggiunti alle istruzioni di sistema
+    personalMemory: { fatti: [], preferenze: [], progetti: [] }, chatPresets: null, documents: [], // memoria a blocchi, personaggi (null = 3 di partenza) e libreria documenti (js/app-personal.js)
     memoryUpdated: 0,
     syncRepo: '', // repository GitHub PRIVATO per la sincronizzazione delle chat (nome-utente/nome-repo)
     syncAuto: false, // sincronizza da solo all'avvio e quando si lascia l'app
@@ -124,7 +126,6 @@
     save(LS_SETTINGS, settings);
   };
 
-
   // ─── Helper di stato: js/app-state.js ───
   const { profile, readState, workBranch, memoryPrompt, searchChats, chatConfig,
     isConfigured, modelLabel, addFavorite, selectModel, current, persistConvs,
@@ -172,6 +173,7 @@
   function shareDoc() { return shareDocImpl.apply(null, arguments); }
   function shareText() { return shareTextImpl.apply(null, arguments); }
   function openSettings() { return openSettingsImpl.apply(null, arguments); }
+  function closeSettings() { return closeSettingsImpl.apply(null, arguments); } function closeDrawer() { return closeDrawerImpl.apply(null, arguments); }
 
   // ─── Rendering: js/app-render.js ───
   const { toast: toastImpl, copyText, applyTheme, updateHeader: updateHeaderImpl, scrollToBottom, ocrScan, attachmentsEl,
@@ -188,6 +190,7 @@
   });
 
   // ─── Chat ─────────────────────────────────────────────────
+  let pendingStart = null; // ricetta/personaggio scelti prima che la chat esista (snapshot sulla chat)
   function newChat() {
     if (busy) stopAll();
     const c = current();
@@ -197,7 +200,7 @@
       return; // già vuota
     }
     currentId = null;
-    pendingRepo = null; // la chat nuova parte senza repository
+    pendingRepo = null; pendingStart = null; // la chat nuova parte senza repository, ricetta o personaggio
     save(LS_CURRENT, currentId);
     renderMessages();
     closeDrawer();
@@ -208,10 +211,11 @@
     let c = current();
     if (!c) {
       c = { id: uid(), title: '', messages: [], created: Date.now(), updated: Date.now(), repo: chatRepo() };
-      pendingRepo = null;
+      if (pendingStart) Object.assign(c, pendingStart); pendingRepo = null; pendingStart = null;
       conversations.push(c);
       currentId = c.id;
     }
+    if (c && !c.messages.length && pendingStart) { Object.assign(c, pendingStart); pendingStart = null; }
     if (!c.title && firstText) c.title = firstText.replace(/\s+/g, ' ').trim().slice(0, 48);
     return c;
   }
@@ -242,7 +246,7 @@
   let toolCtl = null; // AbortController degli strumenti in corso
   let reviewCtx = null; // { tc, extra, asked } mentre il riquadro di conferma è aperto
   const { maxSteps, stopAll, askConfirm, answerConfirm, abortError, toolContext, askOtherApp,
-    setOpinion, addStreamBubble, runAssistant, REPO_RE, pausedModels } = window.MiaAppAgent({
+    setOpinion, addStreamBubble, runAssistant, REPO_RE, pausedModels, checkpointSummary } = window.MiaAppAgent({
       $, P, MD, Tools, Files, Mcp, settings, LS_SETTINGS, MAX_FALLBACKS, MAX_HISTORY,
       MAX_HISTORY_HARD, KEEP_TOOL_RESULTS, PIN_USER_MESSAGES, save, toast, current, profile,
       isConfigured, modelLabel, chatConfig, chatRepo, workBranch, uid, readState, addFavorite, setBusy,
@@ -327,7 +331,7 @@
     scheduleResume: scheduleResumeImpl, resumeInterrupted, needsWeb, webNotes,
     getWantAwake } = window.MiaAppResume({
       settings, RESUME_WINDOW, toast, current, isConfigured, nativePlugin,
-      resumeCount, runAssistant, isBusy: () => busy
+      resumeCount, runAssistant, checkpointSummary, isBusy: () => busy
     });
 
   // ─── Annulla e secondo parere: js/app-undo.js ───
@@ -434,16 +438,18 @@
   // inoltra, così le impostazioni possono riceverlo subito
   function nativePlugin() { return nativePluginImpl.apply(null, arguments); }
 
+  const personal = window.MiaAppPersonal({ $, P, settings, LS_SETTINGS, save, toast, uid, current, newChat, selectModel, profile, closeSettings, closeDrawer, autoGrow, setPendingStart: (v) => (pendingStart = v) }); // memoria a blocchi, ricette, personaggi: js/app-personal.js
+
   // ─── Impostazioni: js/app-settings.js ───
   let pickerMode = 'switch'; // 'switch' = cambia modello attivo, 'retry' = rigenera l'ultima risposta
   const { restoreSections, showVersion, bindFallbacks, openPicker, closePicker, editMessage,
-    openDrawer, closeDrawer, fillProviderFields, openSettings: openSettingsImpl, saveProviderFields,
-    closeSettings, syncSearchFields, renderMcpList, renderModelResults, loadModels, testKeys, renderErrorLog, proposeLesson, clearErrorLog,
+    openDrawer, closeDrawer: closeDrawerImpl, fillProviderFields, openSettings: openSettingsImpl, saveProviderFields,
+    closeSettings: closeSettingsImpl, syncSearchFields, renderMcpList, renderModelResults, loadModels, testKeys, renderErrorLog, proposeLesson, clearErrorLog,
     exportChats, cleanConversation: cleanConversationImpl, importChats, exportBackup, importBackup, approveLesson, deleteLesson } = window.MiaAppSettings({
       $, P, Tools, Files, Mcp, settings, DEFAULT_SETTINGS, LS_SETTINGS, MAX_FALLBACKS, save, toast,
       current, persistConvs, profile, isConfigured, addFavorite, applyTheme, autoGrow, keepAwake,
       maxSteps, workBranch, rememberRepo, renderConvList, renderMessages, renderPending,
-      renderSpeedStats, uid, updateHeader, nativePlugin, pausedModels, chatRepo,
+      renderSpeedStats, uid, updateHeader, nativePlugin, pausedModels, chatRepo, personal,
       isBusy: () => busy, setPending: (v) => (pending = v),
       getPickerMode: () => pickerMode, setPickerMode: (v) => (pickerMode = v),
       getConversations: () => conversations, setConversations: (v) => (conversations = v),
@@ -690,6 +696,7 @@
       await importBackup(f);
     });
     bindFallbacks();
+    personal.bind();
     bindRepoUsage();
     restoreSections();
     showVersion();
@@ -777,7 +784,6 @@
     initSpeechRecognition();
     watchShares();
   }
-
 
   // ─── Voce e dispositivo: js/app-device.js ───
   const { nativePlugin: nativePluginImpl, canUseMic: canUseMicImpl, initSpeechRecognition, toggleMicrophone, isImageAsk,

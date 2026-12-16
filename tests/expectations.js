@@ -494,5 +494,83 @@ module.exports = {
     /con le prove nessun avviso finale: true/,
     /revisore su file delicato: true/,
     /al revisore è detto che è delicato: true/, /^ERRORS \[\]/m
+  ],
+  '60-memoria-blocchi.js': [
+    /voce aggiunta nel blocco progetti = \{"fatti":\[\],"preferenze":\[\],"progetti":\["App di prova personale"\]\}/,
+    /voce modificata = App di prova personale v2/,
+    /blocco nel prompt = true/,
+    /titolo conferma proposta = Salvare in memoria \(preferenze\): «Preferisco risposte brevi»\?/,
+    /prima del consenso non salvata = true/,
+    /dopo il rifiuto non salvata = true/,
+    /dopo approvazione salvata = \["Preferisco risposte brevi"\]/,
+    /memoria nell esportazione = true/,
+    /dopo cancellazione progetti vuoti = true \| preferenze restano = true/, /^ERRORS \[\]/m
+  ],
+  '61-ricette-lavoro.js': [
+    /ricette offerte = Correggi un bug \| Aggiungi una funzione con test \| Prepara una release \| Revisiona codice \| Scrivi documentazione/,
+    /prompt ricetta nel composer = true/,
+    /ricetta e criteri nel prompt di sistema = true/,
+    /strumenti github offerti nonostante preset globale lettura = true/,
+    /chat con ricetta e preset = correggi-bug\/github/,
+    /preset globale invariato = lettura/,
+    /ricetta revisione sola lettura = true/,
+    /revisione senza strumenti di scrittura = true/, /^ERRORS \[\]/m
+  ],
+  '62-personaggi.js': [
+    /personaggi di partenza = Programmatore \| Traduttore \| Idee social/,
+    /personaggio salvato = Rispondi sempre in rima baciata\.\/gemini\/modello-poeta\/file/,
+    /impostazioni chiuse = true/,
+    /istruzioni personaggio nel prompt = true/,
+    /modello del personaggio usato = true/,
+    /strumenti file per questa chat = true/,
+    /snapshot sulla chat = Poeta\/file/,
+    /preset strumenti globale invariato = tutti/,
+    /traduttore nel prompt = true/,
+    /personaggio cancellato = true/,
+    /chip aggiornati = Programmatore \| Traduttore \| Idee social/, /^ERRORS \[\]/m
+  ],
+  '63-ruoli.js': [
+    /titolo approvazione piano = Approva il piano\? \(Pianificatore → Esecutore\)/,
+    /scritture prima dell approvazione \(PUT\) = 0/,
+    /pianificatore nel prompt = true/,
+    /esecutore dopo approvazione = true/,
+    /scrittura dopo approvazione \(PUT\) = 1/,
+    /revisione finale in chat = true/,
+    /al revisore criteri e file = true/,
+    /stato ruoli finale = fatto\/true/,
+    /piano rifiutato nessuna scrittura \(PUT\) = 1/,
+    /dopo rifiuto chiede ancora il piano = true/,
+    /scrittura bloccata dopo rifiuto \(PUT\) = 1/, /^ERRORS \[\]/m
+  ],
+  '66-navigazione-web.js': [
+    /pagine lette \(limite 5\) = 5 \/guida /,
+    /login mai seguito = true \| pagina non pertinente mai seguita = true/,
+    /limite dichiarato al modello = true/,
+    /estratti con URL = true/,
+    /collegamenti oltre il limite dichiarati = true/,
+    /risposta cita gli URL = true/,
+    /sola lettura senza conferma = true \| preset lettura sì = true \| preset github no = true/,
+    /^ERRORS \[\]/m
+  ],
+  '65-documenti.js': [
+    /documento aggiunto = 1 Manuale caldaia \| pezzi = [2-9]/,
+    /uso libreria dichiarato = 1\/20 documenti · \d+\/400000 caratteri \(limite per documento: 60000\)\./,
+    /documento da file aggiunto = Manuale caldaia \| note-spese/,
+    /pezzo pertinente recuperato = true/,
+    /fonte imposta al modello = true/,
+    /libreria dichiarata nel prompt = true/,
+    /risposta cita la fonte = true/,
+    /preset lettura consente documenti = true \| preset github no = true/,
+    /documenti nell esportazione = true/,
+    /dopo cancellazione resta = note-spese/, /^ERRORS \[\]/m
+  ],
+  '64-checkpoint.js': [
+    /checkpoint salvati subito \(lavoro in corso\) = piano-approvato,scrittura/,
+    /checkpoint scrittura con file e memoria = \["A\.md"\] creare A\.md e B\.md A\.md e B\.md creati/,
+    /checkpoint finali = piano-approvato,scrittura,scrittura/,
+    /ultimo checkpoint file toccati = A\.md,B\.md/,
+    /ultimo checkpoint passo e fase = Scrivi «B\.md» in mario\/app \/ esecuzione/,
+    /ripresa dichiara il checkpoint = Riprendo dal checkpoint: Scrivi «B\.md» in mario\/app \(file toccati: A\.md, B\.md\)…/,
+    /checkpoint nel prompt di ripresa = true/, /^ERRORS \[\]/m
   ]
 };
