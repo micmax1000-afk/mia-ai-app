@@ -484,5 +484,15 @@ module.exports = {
     /nessuna sezione speciale = true/,
     /dopo importazione = \[📌 Fissate\] \| Chat importata fissata/,
     /flag importati conservati = true/, /^ERRORS \[\]/m
+  ],
+  '59-anti-errori.js': [
+    /regole anti-errore nel prompt: true/,
+    /checklist Capacitor nel prompt: true/,
+    /senza Capacitor niente checklist: true/,
+    /avviso file delicato in conferma: true/,
+    /cancello rimanda se mancano le prove: true/,
+    /con le prove nessun avviso finale: true/,
+    /revisore su file delicato: true/,
+    /al revisore è detto che è delicato: true/, /^ERRORS \[\]/m
   ]
 };

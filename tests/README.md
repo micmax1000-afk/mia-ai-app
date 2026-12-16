@@ -53,6 +53,7 @@ Serve Node 18 o più recente. Il runner prepara da solo la cartella `www/` (`scr
 | 56 | costo per compito: riga token/costo a fine lavoro con strumenti, assente nelle risposte semplici |
 | 57 | ricerca nelle chat: titolo e testo, anteprima con parola evidenziata, tocco apre la chat |
 | 58 | chat fissate (in alto) e archiviate (sezione separata), flag conservati in importazione |
+| 59 | regole anti-errore nel prompt, checklist Capacitor solo quando pertinente, file delicati (avviso e revisore), cancello sulle prove nella risposta finale |
 | 44 | controlli (test, build) delle pull request: esito nella lettura, unione rifiutata se rossi, in corso, con conflitti o bozza |
 | 43 | risposte tagliate per lunghezza che continuano da sole, file scritti a pezzi (github_append_file), piano obbligatorio nei lavori grandi, tempo di preparazione |
 | 42 | parere di un'altra app sulla modifica (Condividi, ritorno nel riquadro o «Incolla»), rifiuto con il parere al modello, «Decido dopo» e «procedi» |
