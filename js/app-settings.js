@@ -68,6 +68,55 @@
     } catch (_) {}
   }
 
+  /** Aggiornamenti automatici (solo app Android, plugin MiaUpdater): voce in
+   * Sincronizzazione e dati, sotto la versione. Non tocca chat, chiavi o
+   * backup; nella versione web resta disattivata con la spiegazione. */
+  async function bindUpdater() {
+    const btn = $('#checkUpdates');
+    const chk = $('#updateAutoCheck');
+    const hint = $('#updateHint');
+    if (!btn || !chk || !hint) return;
+    const U = nativePlugin('MiaUpdater');
+    if (!U || !U.getState) {
+      btn.disabled = true;
+      chk.disabled = true;
+      hint.textContent = "Aggiornamenti automatici: solo nell'app Android. Nella versione web ricarica la pagina per avere l'ultima versione.";
+      return;
+    }
+    try {
+      const s = await U.getState();
+      chk.checked = s.autoCheck !== false;
+      hint.textContent = 'Versione installata ' + s.versionName + ' (build ' + s.versionCode + '). '
+        + 'Controllo automatico ogni 12 ore: avviso una volta per nuova versione, '
+        + 'installazione solo con il tuo OK. Chat, chiavi e backup non vengono toccati.';
+    } catch (_) {
+      btn.disabled = true;
+      chk.disabled = true;
+      hint.textContent = 'Aggiornamenti automatici non disponibili in questa versione.';
+      return;
+    }
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      try {
+        await U.checkNow();
+      } catch (_) {
+        toast('Controllo aggiornamenti non riuscito: riprova');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+    chk.addEventListener('change', async () => {
+      try {
+        const r = await U.setAutoCheck({ enabled: chk.checked });
+        chk.checked = !!r.autoCheck;
+        toast(chk.checked ? 'Avvisi aggiornamenti accesi' : 'Avvisi aggiornamenti spenti');
+      } catch (_) {
+        chk.checked = !chk.checked;
+        toast('Non sono riuscita a cambiare l\'avviso aggiornamenti');
+      }
+    });
+  }
+
   // ─── Modelli di ripiego (in ordine) ───────────────────────
   function renderFallbacks() {
     const ol = $('#fallbackList');
@@ -961,6 +1010,6 @@
     btn.disabled = false;
   }
 
-    return { renderErrorLog, proposeLesson, clearErrorLog, renderLessons, approveLesson, deleteLesson, testKeys, restoreSections, showVersion, bindFallbacks, openPicker, closePicker, editMessage, openDrawer, closeDrawer, fillProviderFields, openSettings, saveProviderFields, closeSettings, syncSearchFields, renderMcpList, renderModelResults, loadModels, exportChats, cleanConversation, importChats, exportBackup, importBackup, renderStatus };
+    return { renderErrorLog, proposeLesson, clearErrorLog, renderLessons, approveLesson, deleteLesson, testKeys, restoreSections, showVersion, bindUpdater, bindFallbacks, openPicker, closePicker, editMessage, openDrawer, closeDrawer, fillProviderFields, openSettings, saveProviderFields, closeSettings, syncSearchFields, renderMcpList, renderModelResults, loadModels, exportChats, cleanConversation, importChats, exportBackup, importBackup, renderStatus };
   };
 })(window);

@@ -1,6 +1,7 @@
 node_modules/
-android/
-www/
+# solo la radice: android/ è generato in CI, ma plugins/app-updater/android è sorgente
+/android/
+/www/
 dist/
 .idea/
 *.log

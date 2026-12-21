@@ -1,0 +1,138 @@
+# Workflow APK con pubblicazione della release per l'aggiornamento automatico.
+#
+# PASSO MANUALE (una volta sola): copia tutto questo file in
+# .github/workflows/build-apk.yml, sostituendo il contenuto attuale.
+# (Il connettore GitHub non può scrivere in .github/workflows.)
+# Fallo sul branch della pull request prima di unirla, oppure su main subito
+# dopo l'unione: nel secondo caso quel push crea già la prima release.
+#
+# Cosa fa in più rispetto al workflow attuale:
+# - gira anche sulle pull request (compilazione + test unitari Android,
+#   nessuna release);
+# - a ogni push su main pubblica una GitHub Release
+#   v<versione>-b<run_number> con l'APK (mia-ai.apk): è quella che l'app
+#   controlla ogni 12 ore per avvisare delle nuove versioni. Il numero di
+#   build nel tag è lo stesso versionCode installato (run_number, come già
+#   impostato dal passo «Versione dell'app»). Le note della release sono il
+#   messaggio del commit. La firma resta quella fissa già in uso: l'APK si
+#   installa sopra la versione precedente senza perdere chat, chiavi e dati.
+# I workflow tests.yml e pages.yml restano come sono.
+#
+# Build APK — Mia AI (uso personale)
+name: Build APK
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths-ignore:
+      - '**.md'
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'tests/**'
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Stage web assets (www/)
+        run: npm run stage
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Add Capacitor Android + sync
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Versione dell'app (aumenta a ogni build, così si installa sopra)
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          sed -i "s/versionCode [0-9]*/versionCode ${GITHUB_RUN_NUMBER}/; s/versionName \"[^\"]*\"/versionName \"${VERSION}.${GITHUB_RUN_NUMBER}\"/" android/app/build.gradle
+          grep -n "versionCode\|versionName" android/app/build.gradle
+          grep -q "versionCode ${GITHUB_RUN_NUMBER}" android/app/build.gradle
+
+      - name: Applica icone e schermata di avvio
+        run: |
+          cp -r resources/android-res/. android/app/src/main/res/
+          ls android/app/src/main/res/mipmap-xxxhdpi/
+
+      - name: Ensure INTERNET + RECORD_AUDIO permissions
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if ! grep -q 'android.permission.INTERNET' "$MANIFEST"; then
+            sed -i 's|</manifest>|    <uses-permission android:name="android.permission.INTERNET" />\n</manifest>|' "$MANIFEST"
+          fi
+          if ! grep -q 'android.permission.RECORD_AUDIO' "$MANIFEST"; then
+            sed -i 's|</manifest>|    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n</manifest>|' "$MANIFEST"
+          fi
+          if ! grep -q 'android.permission.CAMERA' "$MANIFEST"; then
+            sed -i 's|</manifest>|    <uses-permission android:name="android.permission.CAMERA" />\n</manifest>|' "$MANIFEST"
+          fi
+          python3 scripts/patch-android-manifest.py
+
+      - name: Usa la chiave di firma fissa (aggiornamenti senza disinstallare)
+        run: |
+          mkdir -p "$HOME/.android"
+          cp resources/signing/miaai-debug.keystore "$HOME/.android/debug.keystore"
+
+      - name: Test unitari aggiornamenti (plugin app-updater)
+        working-directory: android
+        run: chmod +x gradlew && ./gradlew :app-updater:testDebugUnitTest --no-daemon --stacktrace
+
+      - name: Build debug APK
+        working-directory: android
+        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: mia-ai-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
+          
+
+      # Solo push su main: pubblica la release che l'app usa per aggiornarsi.
+      # Il numero di build nel tag (run_number) è lo stesso versionCode
+      # impostato dal passo «Versione dell'app».
+      - name: Pubblica la release per l'aggiornamento automatico
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="v${VERSION}-b${GITHUB_RUN_NUMBER}"
+          APK=$(ls android/app/build/outputs/apk/debug/*.apk | head -n 1)
+          cp "$APK" mia-ai.apk
+          git log -1 --pretty=%B > release-notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" mia-ai.apk --clobber
+          else
+            gh release create "$TAG" mia-ai.apk \
+              --title "Mia AI ${VERSION} (build ${GITHUB_RUN_NUMBER})" \
+              --notes-file release-notes.md
+          fi

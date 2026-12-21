@@ -1,0 +1,1 @@
+{"capacitor":{"android":{"src":"android"}},"description":"Aggiornamento automatico di Mia AI da GitHub Releases (plugin Capacitor locale, solo Android)","main":"index.js","name":"app-updater","peerDependencies":{"@capacitor/core":"^7.0.0"},"private":true,"version":"0.6.0"}

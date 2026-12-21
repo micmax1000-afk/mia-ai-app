@@ -572,5 +572,23 @@ module.exports = {
     /ultimo checkpoint passo e fase = Scrivi «B\.md» in mario\/app \/ esecuzione/,
     /ripresa dichiara il checkpoint = Riprendo dal checkpoint: Scrivi «B\.md» in mario\/app \(file toccati: A\.md, B\.md\)…/,
     /checkpoint nel prompt di ripresa = true/, /^ERRORS \[\]/m
+  ],
+  '67-aggiornamenti.js': [
+    /versione 0\.6\.0 e dipendenza file: = true/,
+    /plugin Capacitor con sorgente android = true/,
+    /manifest plugin: permessi installa\/notifiche = true \| FileProvider \.files = true \| cache-path update\/ = true/,
+    /repository release = true \| controllo ogni 12 ore = true \| notifica una volta per build = true \| verifica stessa firma = true \| permesso installa app sconosciute = true/,
+    /escluse bozze\/prerelease\/prova = true \| dialogo Aggiorna\/Più tardi = true \| Novità dopo aggiornamento = true \| tocco notifica apre il controllo = true/,
+    /non tocca dati dell'app \(preferenze proprie\) = true/,
+    /tutti gli step attuali presenti = true/,
+    /trigger pull_request = true \| permessi contents write = true \| test unitari plugin = true/,
+    /release solo push su main = true \| tag v<versione>-b<run_number> = true \| APK mia-ai\.apk = true \| note dal commit = true \| firma fissa mantenuta = true/,
+    /README: passo manuale unico = true \| prima installazione sopra la 0\.5\.0 = true/,
+    /pulsante e interruttore presenti e accesi = true true true/,
+    /riga con versione\/build installata = Versione installata 0\.6\.0\.57 \(build 57\)/,
+    /«Controlla aggiornamenti» chiama il plugin = check/,
+    /interruttore spento chiama setAutoCheck = check,auto:false \| avviso = Avvisi aggiornamenti spenti/,
+    /pulsante disattivato = true \| interruttore disattivato = true \| spiegazione = true/,
+    /^ERRORS \[\]/m
   ]
 };
