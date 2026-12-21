@@ -194,15 +194,35 @@ Il file contiene solo le conversazioni, **non** chiavi, token o impostazioni (va
 - Chat, chiavi e impostazioni stanno nel browser di quel dispositivo. **Su Android** chiavi API, token GitHub, chiave di ricerca e token MCP stanno invece nell'archivio sicuro del sistema (cifrati con chiave del Keystore, plugin `@aparajita/capacitor-secure-storage`): la migrazione da `localStorage` avviene da sola al primo avvio e nell'uso non cambia nulla. Per averle su più dispositivi usa la **sincronizzazione con un repository privato** o Esporta/Importa (vedi sopra); le chiavi vanno inserite su ogni dispositivo.
 - I dati stanno nel `localStorage` dell'indirizzo `micmax1000-afk.github.io`: altri siti ospitati su GitHub Pages con lo stesso account condividono quello spazio. Usa un browser o un profilo dedicato se ne hai.
 
-## APK con GitHub Actions
+## APK con GitHub Actions e aggiornamenti automatici
 
-1. Ogni push (o **Actions → Build APK → Run workflow**) compila l'APK.
-2. A fine job scarica l'artifact **`mia-ai-debug-apk`** e installalo sul telefono
-   (abilita «Installa app sconosciute»).
+1. Ogni push su `main` (o **Actions → Build APK → Run workflow**) compila l'APK
+   e pubblica una **GitHub Release** `v<versione>-b<run_number>` con `mia-ai.apk`.
+   Sulle pull request compila e prova soltanto, senza release.
+2. L'app Android controlla le release **ogni 12 ore** (plugin locale
+   `plugins/app-updater`): se c'è una build più nuova avvisa **una volta** con
+   una notifica; toccandola (o da **Impostazioni → Sincronizzazione e dati →
+   «Controlla aggiornamenti»**) vedi le note e decidi tu con «Aggiorna» /
+   «Più tardi». Lì c'è anche l'interruttore degli avvisi. Prima di installare
+   l'app verifica che la firma sia la stessa; dopo l'aggiornamento mostra le
+   «Novità» una volta sola. Chat, chiavi, backup e uso quotidiano della chat
+   non vengono toccati: l'unica voce nuova sta nelle Impostazioni.
 
 La firma usa la chiave fissa `resources/signing/miaai-debug.keystore` (password `android`),
 così ogni nuovo APK si installa sopra il precedente senza perdere le chat.
-Tieni il repo **privato**.
+
+**Passo manuale (una volta sola):** il workflow aggiornato è pronto in
+[`docs/workflow-build-apk.yml`](docs/workflow-build-apk.yml): copialo in
+`.github/workflows/build-apk.yml` sostituendo il contenuto attuale (il
+connettore GitHub non può scrivere in `.github/workflows`). Fallo sul branch
+della pull request prima di unirla, oppure su `main` subito dopo l'unione:
+nel secondo caso quel push crea già la prima release.
+
+**Prima installazione (0.6.0 sopra la 0.5.0):** scarica `mia-ai.apk` dalla
+prima release e installalo **sopra** l'app attuale, senza disinstallare
+(stessa firma): chat, chiavi e dati restano. Da lì in poi gli aggiornamenti
+arrivano da soli con l'avviso. Per sicurezza, prima fai un backup completo
+cifrato da Impostazioni → Sincronizzazione e dati.
 
 ## Icona
 
@@ -259,6 +279,7 @@ Test end-to-end con Playwright, servizi esterni simulati (circa 1 minuto). Detta
 - `js/app-stats.js` — statistiche di velocità e consumo token/costo
 - `js/app.js` — conversazioni, impostazioni, UI
 - `js/app-fix.js` — gestione classe `sheet-open` per bloccare lo scroll dello sfondo
+- `plugins/app-updater/` — plugin Capacitor locale (solo Android): controllo aggiornamenti da GitHub Releases ogni 12 ore, notifica, download e installazione con verifica della firma; `docs/workflow-build-apk.yml` è il workflow da incollare una volta sola
 
 
 ## Repository di ogni chat e consumo di token
@@ -288,7 +309,7 @@ In Impostazioni → *Istruzioni, memoria e aspetto* la memoria può stare in tre
 
 ## Impostazioni a sezioni e versione dell'app
 - Le Impostazioni sono divise in **sezioni a tendina** (di serie solo «Modello e chiave» è aperta): *Istruzioni, memoria e aspetto*, *Ripiego, velocità e lavoro in background*, *GitHub*, *Modalità agente e strumenti* (con immagini, ricerca web e connettori in sotto-tendine), *Sincronizzazione e dati*. Accanto a ogni titolo c'è una riga di riassunto (per esempio «2 modelli di ripiego · ripresa automatica sì»). L'app ricorda quali sezioni hai aperto. I campi nelle sezioni chiuse vengono salvati lo stesso.
-- In fondo, nella sezione dei dati, c'è la **versione** («Mia AI · versione 0.5.0.57 (build 57)»). A ogni build dell'APK il numero di build aumenta da solo (`versionCode` = numero dell'esecuzione del workflow), così l'APK nuovo si installa **sopra** quello vecchio senza perdere le chat.
+- In fondo, nella sezione dei dati, c'è la **versione** («Mia AI · versione 0.6.0.57 (build 57)») e, sotto, **«Controlla aggiornamenti»** con l'interruttore degli avvisi (solo app Android; vedi «APK con GitHub Actions e aggiornamenti automatici»). A ogni build dell'APK il numero di build aumenta da solo (`versionCode` = numero dell'esecuzione del workflow), così l'APK nuovo si installa **sopra** quello vecchio senza perdere le chat.
 - **Modelli di ripiego**: fino a **8**. Un modello che risponde «limite raggiunto / occupato» viene saltato per 2 minuti (1 ora se il limite è giornaliero): Mia passa subito al successivo. Se tutti falliscono il messaggio elenca ogni modello provato e il motivo.
 
 ## Velocità dei modelli e risposta «a poco a poco»

@@ -442,7 +442,7 @@
 
   // ─── Impostazioni: js/app-settings.js ───
   let pickerMode = 'switch'; // 'switch' = cambia modello attivo, 'retry' = rigenera l'ultima risposta
-  const { restoreSections, showVersion, bindFallbacks, openPicker, closePicker, editMessage,
+  const { restoreSections, showVersion, bindUpdater, bindFallbacks, openPicker, closePicker, editMessage,
     openDrawer, closeDrawer: closeDrawerImpl, fillProviderFields, openSettings: openSettingsImpl, saveProviderFields,
     closeSettings: closeSettingsImpl, syncSearchFields, renderMcpList, renderModelResults, loadModels, testKeys, renderErrorLog, proposeLesson, clearErrorLog,
     exportChats, cleanConversation: cleanConversationImpl, importChats, exportBackup, importBackup, approveLesson, deleteLesson } = window.MiaAppSettings({
@@ -700,6 +700,7 @@
     bindRepoUsage();
     restoreSections();
     showVersion();
+    bindUpdater();
     $('#speedReset').addEventListener('click', () => {
       settings.speedStats = {};
       save(LS_SETTINGS, settings);

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copiato in CI sopra res/xml/file_paths.xml generato da Capacitor
+     (cp -r resources/android-res/. android/app/src/main/res/).
+     Mantiene i path predefiniti del template (condivisione immagini/cache)
+     e aggiunge update/ per l'APK scaricato dall'updater, servito dal
+     FileProvider dell'app (${applicationId}.fileprovider). -->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <external-path name="my_images" path="." />
+    <cache-path name="my_cache_images" path="." />
+    <cache-path name="update" path="update/" />
+</paths>
