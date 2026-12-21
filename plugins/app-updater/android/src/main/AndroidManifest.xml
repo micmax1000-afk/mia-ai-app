@@ -2,21 +2,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- Aggiornamenti automatici da GitHub Releases (plugin app-updater).
-         android/ è generato in CI: permessi e FileProvider stanno qui, nel
-         manifest della libreria, e Android li unisce a quello dell'app. -->
+         android/ è generato in CI: i permessi stanno qui, nel manifest
+         della libreria, e Android li unisce a quello dell'app.
+         Niente FileProvider qui: l'app ne dichiara già uno
+         (${applicationId}.fileprovider, @xml/file_paths dal template
+         Capacitor) e un secondo provider con la stessa classe fa fallire
+         il manifest merger. L'updater usa quell'autorità; il file_paths
+         con cache-path update/ è in resources/android-res/xml/, copiato
+         in CI sopra quello generato. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-
-    <application>
-        <!-- Provider per l'APK di aggiornamento scaricato nella cache (update/) -->
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.files"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/mia_updater_file_paths" />
-        </provider>
-    </application>
 </manifest>

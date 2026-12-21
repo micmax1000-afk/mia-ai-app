@@ -576,7 +576,7 @@ module.exports = {
   '67-aggiornamenti.js': [
     /versione 0\.6\.0 e dipendenza file: = true/,
     /plugin Capacitor con sorgente android = true/,
-    /manifest plugin: permessi installa\/notifiche = true \| FileProvider \.files = true \| cache-path update\/ = true/,
+    /manifest plugin: permessi installa\/notifiche = true \| nessun secondo FileProvider nel plugin = true \| cache-path update\/ = true/,
     /repository release = true \| controllo ogni 12 ore = true \| notifica una volta per build = true \| verifica stessa firma = true \| permesso installa app sconosciute = true/,
     /escluse bozze\/prerelease\/prova = true \| dialogo Aggiorna\/Più tardi = true \| Novità dopo aggiornamento = true \| tocco notifica apre il controllo = true/,
     /non tocca dati dell'app \(preferenze proprie\) = true/,

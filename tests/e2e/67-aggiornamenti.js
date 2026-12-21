@@ -16,9 +16,10 @@ const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
   const plugPkg = JSON.parse(read('plugins/app-updater/package.json'));
   console.log('   plugin Capacitor con sorgente android =', plugPkg.name === 'app-updater' && plugPkg.capacitor.android.src === 'android' && /^\/android\/$/m.test(read('.gitignore')));
   const man = read('plugins/app-updater/android/src/main/AndroidManifest.xml');
-  const paths = read('plugins/app-updater/android/src/main/res/xml/mia_updater_file_paths.xml');
+  const paths = read('resources/android-res/xml/file_paths.xml');
+  const updater0 = read('plugins/app-updater/android/src/main/java/it/privato/miaai/updater/Updater.java');
   console.log('   manifest plugin: permessi installa/notifiche =', /REQUEST_INSTALL_PACKAGES/.test(man) && /POST_NOTIFICATIONS/.test(man),
-    '| FileProvider .files =', /\$\{applicationId\}\.files/.test(man), '| cache-path update/ =', /cache-path name="update" path="update\/"/.test(paths));
+    '| nessun secondo FileProvider nel plugin =', !/<provider/.test(man) && /\.fileprovider"/.test(updater0), '| cache-path update/ =', /cache-path name="update" path="update\/"/.test(paths));
   const java = (n) => read('plugins/app-updater/android/src/main/java/it/privato/miaai/updater/' + n);
   const updater = java('Updater.java'), logic = java('UpdateLogic.java'), plugin = java('MiaUpdaterPlugin.java'), dialogs = java('UpdateDialogs.java');
   console.log('   repository release =', /micmax1000-afk\/mia-ai-app/.test(updater),

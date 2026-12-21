@@ -233,7 +233,7 @@ public final class Updater {
     }
 
     public static void install(Context c, File apk) {
-        Uri uri = FileProvider.getUriForFile(c, c.getPackageName() + ".files", apk);
+        Uri uri = FileProvider.getUriForFile(c, c.getPackageName() + ".fileprovider", apk);
         c.startActivity(new Intent(Intent.ACTION_VIEW)
                 .setDataAndType(uri, "application/vnd.android.package-archive")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK));
