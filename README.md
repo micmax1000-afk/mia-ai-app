@@ -10,7 +10,7 @@ App di chat AI personale per Android (Capacitor), senza bundler: HTML + CSS + Ja
 - Istruzioni di sistema (personalità) e creatività regolabili
 - Tema chiaro/scuro, esportazione delle chat in JSON
 - Microfono (riconoscimento vocale) e lettura ad alta voce (TTS)
-- **Modalità Robottino** (pulsante 🤖 in alto): personaggio a tutto schermo che saluta, ascolta la domanda a voce, pensa e risponde parlando con la bocca che si muove e i sottotitoli; usa il microfono, la voce e il modello già configurati, e domanda e risposta finiscono nella chat normale (pulsante Chat per tornare). Se una conferma strumento serve mentre Robottino pensa, il riquadro di conferma compare sopra di lui come sempre
+- **Modalità Robottino** (pulsante 🤖 in alto): personaggio a tutto schermo che saluta, ascolta la domanda a voce, pensa e risponde parlando con la bocca che si muove e i sottotitoli; usa il microfono, la voce e il modello già configurati, e domanda e risposta finiscono nella chat normale (pulsante Chat per tornare). Se una conferma strumento serve mentre Robottino pensa, il riquadro di conferma compare sopra di lui come sempre. In alto un selettore **Normale / Gioco**: Normale è la modalità parlante, Gioco è il **Tamagotchi** di Robottino (barre fame/felicità/energia salvate sul telefono, Dai da mangiare, Coccola, Riposa e il mini-gioco «Acchiappa la stella», livelli e stelle; non muore mai e cala piano col tempo)
 - Più provider AI, scelti in **Impostazioni**:
 
 | Provider | Cosa serve |
