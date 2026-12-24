@@ -558,6 +558,21 @@ module.exports = {
     /uscita alla chat = true \| bolla risposta visibile = true/,
     /^ERRORS \[\]/m
   ],
+  '68-robottino-tamagotchi.js': [
+    /modalità iniziale Normale attiva = true/,
+    /selettore Gioco attivo = true/,
+    /pannello aperto = true \| barre = 40 50 80 \| livello = Livello 1 · ★ 0 \| frase = true/,
+    /dopo mangiare fame = 65 \| salvata = 65 \| posa = assets\/robottino\/bocca-aperta\.svg/,
+    /coccola felicità = 55 → 67/,
+    /gioco partito = true \| tempo = (20|19) s/,
+    /stella presa, punteggio = ★ 1/,
+    /pannello chiuso = true \| Normale attiva = true \| Parla visibile = true/,
+    /dopo ricarica fame riletta = 65 \| felicità riletta = 67/,
+    /riposo = assets\/robottino\/riposo\.svg \| pulsante = Sveglia \| zzZ = true/,
+    /sveglia = Riposa/,
+    /overflow = false/,
+    /^ERRORS \[\]/m
+  ],
   '66-navigazione-web.js': [
     /pagine lette \(limite 5\) = 5 \/guida /,
     /login mai seguito = true \| pagina non pertinente mai seguita = true/,

@@ -548,6 +548,11 @@
     <span class="robottino-status" aria-live="polite"><span class="robottino-status-dot" aria-hidden="true"></span><span id="robottinoStatusText">Pronto</span></span>
     <button type="button" class="robottino-chat" id="robottinoChat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>Chat</button>
   </div>
+  <!-- Due modalità separate: Normale (parla/ascolta/pensa) e Gioco (Tamagotchi) -->
+  <div class="robottino-modes" role="tablist" aria-label="Modalità di Robottino">
+    <button type="button" class="robottino-mode robottino-mode-active" id="robottinoModeNormale" data-tama-mode="normale" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>Normale</button>
+    <button type="button" class="robottino-mode" id="robottinoModeGioco" data-tama-mode="gioco" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>Gioco</button>
+  </div>
   <div class="robottino-stage">
     <div class="robottino-halo" aria-hidden="true"></div>
     <div class="robottino-rings" aria-hidden="true"><span></span><span></span></div>
@@ -571,6 +576,52 @@
       <button type="button" class="robottino-small" id="robottinoOps">Ops</button>
       <button type="button" class="robottino-small" id="robottinoRipeti" hidden>Ripeti risposta</button>
       <button type="button" class="robottino-small" id="robottinoRiposa">Riposa</button>
+    </div>
+  </div>
+
+  <!-- Tamagotchi di Robottino: pannello a tutto schermo sopra la scena
+       (js/app-robottino.js). Stato salvato in localStorage, niente voce. -->
+  <div class="tama" id="tamaPanel" hidden role="dialog" aria-modal="true" aria-label="Tamagotchi di Robottino">
+    <div class="tama-device">
+      <div class="tama-head">
+        <span class="tama-title">Robottino</span>
+        <span class="tama-level" id="tamaLevel">Livello 1 · ★ 0</span>
+        <button type="button" class="tama-close" id="tamaClose" aria-label="Chiudi il Tamagotchi e torna a Robottino"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      </div>
+      <div class="robottino-modes tama-modes" role="tablist" aria-label="Modalità di Robottino">
+        <button type="button" class="robottino-mode" id="tamaModeNormale" data-tama-mode="normale" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>Normale</button>
+        <button type="button" class="robottino-mode robottino-mode-active" id="tamaModeGioco" data-tama-mode="gioco" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>Gioco</button>
+      </div>
+      <div class="tama-screen">
+        <div class="tama-halo" aria-hidden="true"></div>
+        <img class="tama-img" id="tamaImg" data-pose="pronto" src="assets/robottino/bocca-chiusa.svg" alt="Robottino nel suo Tamagotchi">
+        <div class="tama-zzz" id="tamaZzz" hidden aria-hidden="true"><span>z</span><span>z</span><span>Z</span></div>
+        <div class="tama-burst" id="tamaBurst" aria-hidden="true"></div>
+        <div class="tama-game" id="tamaGame" hidden>
+          <div class="tama-hud"><span id="tamaScore">★ 0</span><span id="tamaTime">20 s</span></div>
+          <button type="button" class="tama-star" id="tamaStar" aria-label="Acchiappa la stella">★</button>
+          <div class="tama-game-end" id="tamaGameEnd" hidden>
+            <p id="tamaGameResult"></p>
+            <div class="tama-game-end-btns">
+              <button type="button" class="tama-btn tama-btn-main" id="tamaReplay">Rigioca</button>
+              <button type="button" class="tama-btn" id="tamaGameClose">Fine</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="tama-phrase" id="tamaPhrase" aria-live="polite"></p>
+      <div class="tama-bars">
+        <div class="tama-bar"><span class="tama-bar-label">Fame</span><span class="tama-bar-track"><span class="tama-bar-fill tama-fill-fame" id="tamaFame"></span></span><span class="tama-bar-num" id="tamaFameNum"></span></div>
+        <div class="tama-bar"><span class="tama-bar-label">Felicità</span><span class="tama-bar-track"><span class="tama-bar-fill tama-fill-felicita" id="tamaFelicita"></span></span><span class="tama-bar-num" id="tamaFelicitaNum"></span></div>
+        <div class="tama-bar"><span class="tama-bar-label">Energia</span><span class="tama-bar-track"><span class="tama-bar-fill tama-fill-energia" id="tamaEnergia"></span></span><span class="tama-bar-num" id="tamaEnergiaNum"></span></div>
+        <div class="tama-xp"><span id="tamaXpText"></span><span class="tama-bar-track tama-xp-track"><span class="tama-bar-fill tama-fill-xp" id="tamaXp"></span></span></div>
+      </div>
+      <div class="tama-actions">
+        <button type="button" class="tama-btn" id="tamaFeed"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h16a8 8 0 0 1-16 0z"/><path d="M9 9c0-1.5 1-1.5 1-3M14 9c0-1.5 1-1.5 1-3"/></svg>Dai da mangiare</button>
+        <button type="button" class="tama-btn" id="tamaCuddle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21.2l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>Coccola</button>
+        <button type="button" class="tama-btn tama-btn-main" id="tamaPlay"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>Acchiappa la stella</button>
+        <button type="button" class="tama-btn" id="tamaSleep"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span id="tamaSleepLabel">Riposa</span></button>
+      </div>
     </div>
   </div>
 </div>
