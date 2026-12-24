@@ -755,6 +755,7 @@
     if (App && window.Capacitor.isNativePlatform()) {
       App.addListener('backButton', () => {
         if (!$('#confirm').hidden) answerConfirm(false);
+        else if (robottino && robottino.isOpen()) robottino.close();
         else if (!$('#picker').hidden) closePicker();
         else if (!$('#settings').hidden) closeSettings();
         else if ($('#drawer').classList.contains('open')) closeDrawer();
@@ -787,7 +788,7 @@
 
   // ─── Voce e dispositivo: js/app-device.js ───
   const { nativePlugin: nativePluginImpl, canUseMic: canUseMicImpl, initSpeechRecognition, toggleMicrophone, isImageAsk,
-    editCommand, runImage, runFileEdit, voiceLoop, takePhoto, watchShares, readAloud } =
+    editCommand, runImage, runFileEdit, voiceLoop, takePhoto, watchShares, readAloud, listenOnce, stopVoice } =
     window.MiaAppDevice({
       $, P, Tools, Files, GH, settings, toast, current, ensureConversation, persistConvs,
       setBusy, renderMessages, renderConvList, addFiles, autoGrow, abortError, askConfirm,
@@ -795,6 +796,12 @@
       isBusy: () => busy, getReviewCtx: () => reviewCtx,
       getToolCtl: () => toolCtl, setToolCtl: (v) => (toolCtl = v)
     });
+
+  // ─── Modalità Robottino: js/app-robottino.js ───
+  const robottino = window.MiaAppRobottino({
+    $, toast, send, current, isConfigured, listenOnce, readAloud, stopVoice, stopAll,
+    canUseMic: canUseMicImpl, isBusy: () => busy
+  });
 
   init();
 })();

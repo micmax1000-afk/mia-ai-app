@@ -16,6 +16,7 @@
   let isListening = false;
   let speaking = false;
   let currentUtterance = null;
+  let speakResolve = null; // sblocca speakWeb se la lettura viene fermata da fuori (Robottino)
   const nativePlugins = {};
 
   function isNative() {
@@ -453,40 +454,69 @@
     } catch (_) {}
   }
 
+  // Ferma ascolto e lettura da fuori (modalità Robottino): niente toast.
+  async function stopVoice() {
+    const SR = nativePlugin('SpeechRecognition');
+    if (SR) {
+      try { await SR.stop(); } catch (_) {}
+    }
+    isListening = false;
+    const mic = $('#micBtn');
+    if (mic) mic.classList.remove('listening');
+    const TTS = nativePlugin('TextToSpeech');
+    if (TTS) {
+      try { await TTS.stop(); } catch (_) {}
+    }
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    speaking = false;
+    if (speakResolve) { const r = speakResolve; speakResolve = null; r(false); }
+  }
+
+  // Restituisce true se la lettura è arrivata in fondo, false se non è
+  // disponibile o è stata fermata: serve a Robottino per lo stato «ops».
   function speakWeb(plain) {
     const synth = window.speechSynthesis;
     if (!synth) {
       toast('Lettura vocale non disponibile. Installa la voce di Google.');
-      return Promise.resolve();
+      return Promise.resolve(false);
     }
     if (synth.speaking || speaking) {
       speaking = false;
       synth.cancel();
       toast('Lettura ferma');
-      return Promise.resolve();
+      return Promise.resolve(false);
     }
     return new Promise((resolve) => {
+      let done = false;
+      const finish = (ok) => {
+        if (done) return;
+        done = true;
+        speaking = false;
+        speakResolve = null;
+        resolve(ok);
+      };
+      speakResolve = finish;
+      // se onend non arriva mai (succede con testi lunghi) non restare bloccati
+      setTimeout(() => finish(true), Math.max(15000, plain.length * 160));
       const run = () => {
         const utterance = new SpeechSynthesisUtterance(plain);
         currentUtterance = utterance;
         utterance.lang = 'it-IT';
         utterance.rate = 1;
-        const voices = synth.getVoices();
-        const voice =
-          voices.find((v) => /^it([-_]|$)/i.test(v.lang)) ||
-          voices.find((v) => /google/i.test(v.name));
-        if (voice) utterance.voice = voice;
+        try {
+          const voices = synth.getVoices();
+          const voice =
+            voices.find((v) => /^it([-_]|$)/i.test(v.lang)) ||
+            voices.find((v) => /google/i.test(v.name));
+          if (voice) utterance.voice = voice;
+        } catch (_) {}
         utterance.onstart = () => {
           speaking = true;
         };
-        utterance.onend = () => {
-          speaking = false;
-          resolve();
-        };
+        utterance.onend = () => finish(true);
         utterance.onerror = () => {
-          speaking = false;
           toast('Lettura non riuscita. Controlla la sintesi vocale di Google.');
-          resolve();
+          finish(false);
         };
         try {
           synth.resume();
@@ -500,7 +530,7 @@
 
   async function readAloud(text) {
     const plain = plainSpeech(text);
-    if (!plain) return;
+    if (!plain) return false;
     const TTS = nativePlugin('TextToSpeech');
     if (TTS) {
       try {
@@ -508,7 +538,7 @@
           speaking = false;
           await TTS.stop();
           toast('Lettura ferma');
-          return;
+          return false;
         }
         speaking = true;
         toast('Leggo…');
@@ -520,15 +550,16 @@
           volume: 1.0,
           category: 'playback'
         });
+        return true;
       } catch (e) {
         const msg = String((e && (e.message || e.errorMessage)) || '');
         if (/not supported|unavailable|language/i.test(msg)) {
           toast('Installa la voce italiana della sintesi vocale di Google');
         } else toast('Lettura non disponibile');
+        return false;
       } finally {
         speaking = false;
       }
-      return;
     }
     return speakWeb(plain);
   }
@@ -538,6 +569,6 @@
   }
 
     return { nativePlugin, canUseMic, initSpeechRecognition, toggleMicrophone, isImageAsk,
-      editCommand, runImage, runFileEdit, voiceLoop, takePhoto, watchShares, readAloud };
+      editCommand, runImage, runFileEdit, voiceLoop, takePhoto, watchShares, readAloud, listenOnce, stopVoice };
   };
 })(window);

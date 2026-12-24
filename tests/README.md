@@ -53,6 +53,7 @@ Serve Node 18 o più recente. Il runner prepara da solo la cartella `www/` (`scr
 | 56 | costo per compito: riga token/costo a fine lavoro con strumenti, assente nelle risposte semplici |
 | 57 | ricerca nelle chat: titolo e testo, anteprima con parola evidenziata, tocco apre la chat |
 | 58 | chat fissate (in alto) e archiviate (sezione separata), flag conservati in importazione |
+| 67 | modalità Robottino: saluto→pronto, ascolto/pensiero/parla con bocca che alterna, sottotitoli, domanda e risposta in chat, ops, riposo/risveglio, uscita alla chat (microfono, voce e modello simulati) |
 | 66 | navigazione web guidata: segue solo collegamenti pertinenti, limite 5 pagine, estratti con URL citati, niente login |
 | 65 | documenti interrogabili: aggiungi testo/file, pezzo pertinente con fonte citata, esportazione, cancellazione |
 | 64 | checkpoint: piano approvato e scritture confermate salvati subito, ripresa automatica dal checkpoint |

@@ -17,6 +17,7 @@
     <button type="button" class="icon-btn" id="menuBtn" aria-label="Conversazioni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <span class="top-title" id="chatTitle"></span>
     <span id="netDot" class="net-dot" title="Connessione"></span>
+    <button type="button" class="robottino-open" id="robottinoBtn" aria-label="Apri la modalità Robottino">🤖 Robottino</button>
     <button type="button" class="icon-btn" id="newChatBtn" aria-label="Nuova chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
   </header>
 
@@ -538,6 +539,31 @@
   </div>
 </div>
 
+<!-- Modalità Robottino: personaggio a tutto schermo (js/app-robottino.js).
+     Sta sotto i riquadri di conferma (z-index 20): se Mia chiede una conferma
+     strumento mentre Robottino pensa, il riquadro compare sopra di lui. -->
+<div class="robottino" id="robottino" hidden data-state="chiuso" role="dialog" aria-modal="true" aria-label="Modalità Robottino">
+  <div class="robottino-top">
+    <button type="button" class="robottino-chat" id="robottinoChat">💬 Chat</button>
+    <span class="robottino-name">Robottino</span>
+    <span class="robottino-top-gap"></span>
+  </div>
+  <div class="robottino-stage">
+    <div class="robottino-ring" aria-hidden="true"></div>
+    <img class="robottino-img" id="robottinoImg" src="assets/robottino/saluta.svg" alt="Robottino, il personaggio di Mia">
+    <div class="robottino-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+    <div class="robottino-waves" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+    <div class="robottino-zzz" aria-hidden="true">z z z</div>
+  </div>
+  <p class="robottino-sub" id="robottinoSub" aria-live="polite"></p>
+  <div class="robottino-actions">
+    <button type="button" class="robottino-big" id="robottinoParla">🎤 Parla</button>
+    <button type="button" class="robottino-big robottino-stop" id="robottinoFerma" hidden>⏹ Ferma</button>
+    <button type="button" class="robottino-small" id="robottinoRipeti" hidden>🔁 Ripeti risposta</button>
+    <button type="button" class="robottino-small" id="robottinoRiposa" hidden>💤 Riposa</button>
+  </div>
+</div>
+
 <div class="toast" id="toast" hidden></div>
 
 <script src="js/markdown.js"></script>
@@ -567,6 +593,7 @@
 <script src="js/app-settings.js"></script>
 <script src="js/app-attachments.js"></script>
 <script src="js/app-device.js"></script>
+<script src="js/app-robottino.js"></script>
 <script src="js/app-stats.js"></script>
 <script src="js/app.js"></script>
 <script src="js/app-fix.js"></script>

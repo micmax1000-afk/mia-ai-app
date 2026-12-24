@@ -8,7 +8,8 @@ const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'icons/icon.svg',
   'css/app.css', 'css/app-fix.css',
   'js/markdown.js', 'js/providers.js', 'js/files.js', 'js/mcp.js', 'js/tools-core.js', 'js/tools-preview.js', 'js/tools-edit.js', 'js/tools-github.js', 'js/tools-files.js', 'js/tools-web.js', 'js/tools-sandbox.js', 'js/tools.js', 'js/docs.js', 'js/sync.js',
-  'js/github.js', 'js/github-ui.js', 'js/app-secrets.js', 'js/app-personal.js', 'js/app-state.js', 'js/app-resume.js', 'js/app-undo.js', 'js/app-sync.js', 'js/app-agent.js', 'js/app-render.js', 'js/app-settings.js', 'js/app-attachments.js', 'js/app-device.js', 'js/app-stats.js', 'js/app.js', 'js/app-fix.js', 'js/pwa.js'
+  'js/github.js', 'js/github-ui.js', 'js/app-secrets.js', 'js/app-personal.js', 'js/app-state.js', 'js/app-resume.js', 'js/app-undo.js', 'js/app-sync.js', 'js/app-agent.js', 'js/app-render.js', 'js/app-settings.js', 'js/app-attachments.js', 'js/app-device.js', 'js/app-robottino.js', 'js/app-stats.js', 'js/app.js', 'js/app-fix.js', 'js/pwa.js',
+  'assets/robottino/saluta.svg', 'assets/robottino/bocca-chiusa.svg', 'assets/robottino/bocca-aperta.svg', 'assets/robottino/ascolta.svg', 'assets/robottino/pensa.svg', 'assets/robottino/ops.svg', 'assets/robottino/riposo.svg'
 ];
 
 self.addEventListener('install', (e) => {
