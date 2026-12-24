@@ -10,6 +10,7 @@ App di chat AI personale per Android (Capacitor), senza bundler: HTML + CSS + Ja
 - Istruzioni di sistema (personalità) e creatività regolabili
 - Tema chiaro/scuro, esportazione delle chat in JSON
 - Microfono (riconoscimento vocale) e lettura ad alta voce (TTS)
+- **Modalità Robottino** (pulsante 🤖 in alto): personaggio a tutto schermo che saluta, ascolta la domanda a voce, pensa e risponde parlando con la bocca che si muove e i sottotitoli; usa il microfono, la voce e il modello già configurati, e domanda e risposta finiscono nella chat normale (pulsante 💬 Chat per tornare). Se una conferma strumento serve mentre Robottino pensa, il riquadro di conferma compare sopra di lui come sempre
 - Più provider AI, scelti in **Impostazioni**:
 
 | Provider | Cosa serve |
@@ -256,6 +257,7 @@ Test end-to-end con Playwright, servizi esterni simulati (circa 1 minuto). Detta
 - `js/app-settings.js` — impostazioni, modelli di ripiego, connettori MCP, esporta/importa
 - `js/app-attachments.js` — allegati nel composer
 - `js/app-device.js` — voce, comandi immagine/file, foto, condivisioni, plugin nativi
+- `js/app-robottino.js` + `assets/robottino/` — modalità Robottino a tutto schermo (pose, stati, sottotitoli; riusa microfono/TTS e l'invio normale della chat)
 - `js/app-stats.js` — statistiche di velocità e consumo token/costo
 - `js/app.js` — conversazioni, impostazioni, UI
 - `js/app-fix.js` — gestione classe `sheet-open` per bloccare lo scroll dello sfondo

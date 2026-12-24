@@ -24,7 +24,7 @@ for (const f of ['index.html', 'manifest.webmanifest', 'sw.js']) {
   const s = path.join(root, f);
   if (fs.existsSync(s)) fs.copyFileSync(s, path.join(www, f));
 }
-for (const dir of ['css', 'js', 'icons']) {
+for (const dir of ['css', 'js', 'icons', 'assets']) {
   const s = path.join(root, dir);
   if (fs.existsSync(s)) copyDir(s, path.join(www, dir));
 }

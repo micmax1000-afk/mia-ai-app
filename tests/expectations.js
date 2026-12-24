@@ -542,6 +542,22 @@ module.exports = {
     /dopo rifiuto chiede ancora il piano = true/,
     /scrittura bloccata dopo rifiuto \(PUT\) = 1/, /^ERRORS \[\]/m
   ],
+  '67-robottino.js': [
+    /apertura saluto = saluto assets\/robottino\/saluta\.svg/,
+    /dopo il saluto pronto = pronto assets\/robottino\/bocca-chiusa\.svg/,
+    /ascolto = ascolto assets\/robottino\/ascolta\.svg/,
+    /pensiero = pensiero assets\/robottino\/pensa\.svg \| sottotitolo con la domanda = true/,
+    /parla, bocca alterna = true assets\/robottino\/bocca-(aperta|chiusa)\.svg → assets\/robottino\/bocca-(chiusa|aperta)\.svg/,
+    /sottotitolo risposta = true/,
+    /fine lettura pronto = pronto \| voce letta = Ciao! Sono Robottino e ti rispondo a voce\./,
+    /domanda e risposta in chat = user:che ore sono \|\| assistant:Ciao! Sono Robottino/,
+    /pulsante Ripeti visibile = true/,
+    /non capito ops = ops assets\/robottino\/ops\.svg/,
+    /riposo = riposo assets\/robottino\/riposo\.svg/,
+    /risveglio al tocco = saluto/,
+    /uscita alla chat = true \| bolla risposta visibile = true/,
+    /^ERRORS \[\]/m
+  ],
   '66-navigazione-web.js': [
     /pagine lette \(limite 5\) = 5 \/guida /,
     /login mai seguito = true \| pagina non pertinente mai seguita = true/,
