@@ -317,7 +317,7 @@ module.exports = {
     /torna libero entro 1,5 s = true .*nessun nuovo tentativo dopo lo stop = true \| nessun errore mostrato = true/,
     /in corso = true \| richieste = .*a\.txt/, /torna libero entro 1,5 s = true \(\d+ ms\) \| nessun nuovo giro del modello = true/,
     /preparazione[^\n]*\n +torna libero entro 1,5 s = true/, /risposta mostrata = true \| libero = true/,
-    /403 permesso mancante → true/, /401 token non valido → true/, /402 crediti finiti → true/, /modello non disponibile → true/, /resta quello di connessione = true/,
+    /403 permesso mancante → true/, /401 token non valido → true/, /402 crediti finiti → true/, /modello non disponibile → true/, /resta quello di connessione = true/, /http bloccato spiegato in italiano e non ritentato = true/,
     /OpenRouter 402\) = true \| \(NVIDIA 401\) = true/, /avviso = true/, /^ERRORS \[\]/m
   ],
   '37-velocita-streaming.js': [
@@ -637,7 +637,7 @@ module.exports = {
     /gemma risponde = Rosa di sera\.$/m,
     /gemma prompt proprio = true/,
     /qwen risponde = Ciao/,
-    /qwen usa ancora il template del modello = true/,
+    /qwen prompt proprio = true/,
     /^ERRORS \[\]/m
   ],
   '71-aggiornamenti.js': [
@@ -656,6 +656,15 @@ module.exports = {
     /«Controlla aggiornamenti» chiama il plugin = check/,
     /interruttore spento chiama setAutoCheck = check,auto:false \| avviso = Avvisi aggiornamenti spenti/,
     /pulsante disattivato = true \| interruttore disattivato = true \| spiegazione = true/,
+    /^ERRORS \[\]/m
+  ],
+  '72-link-markdown.js': [
+    /href __init__ intatto = true/,
+    /query con __ \*\* ~~ \* intatta = true/,
+    /testo link formattato, href intatto = true/,
+    /HTML escapato nel testo e nell href = true/,
+    /link normale e grassetto invariati = true/,
+    /codice inline invariato = true/,
     /^ERRORS \[\]/m
   ],
 };

@@ -284,18 +284,17 @@
         // (JNI Modified UTF-8 invalido, abort ART) quando i pezzi token
         // con byte UTF-8 spezzati/token speciali passano a NewStringUTF.
         // Testo completo in una volta: i byte si ricompongono nel nativo.
-        // Modelli catalogo: generateChat usa il template vero del GGUF
-        // (token speciali veri, non testo) ed enableThinking:false per
-        // Qwen3 (niente thinking inglese). Personalizzati: generate con
-        // prompt del formato scelto. Niente stopSequences con token
+        // Tutti i modelli: generate con prompt del formato costruito in
+        // app (il motore non legge i template Jinja dei GGUF). Niente
+        // stopSequences con token
         // speciali: la fine turno la gestisce EOS nativo, il filtro JS
         // resta come rete di sicurezza.
         const sampler = samplerFor(o.temperature);
-        // Gemma 3: il suo template usa «is string», che il motore non sa
-        // leggere («Expected 'defined' after 'is'»): prompt costruito qui.
-        const result = (m.custom || m.template === 'gemma')
-          ? await LLM.generate({ modelId: o.id, prompt: buildPrompt(m, messages), maxTokens: 384, sampler })
-          : await LLM.generateChat({ modelId: o.id, messages, maxTokens: 384, sampler, enableThinking: false });
+        // Il motore non legge i template dei file (Gemma: «Expected 'defined'
+        // after 'is'»; Qwen3: «Expected ','»): prompt sempre costruito qui.
+        // Qwen3: blocco di ragionamento vuoto = risponde senza «thinking».
+        const prompt = buildPrompt(m, messages) + (m.think ? '<think>\n\n</think>\n\n' : '');
+        const result = await LLM.generate({ modelId: o.id, prompt, maxTokens: 384, sampler });
         const text = cleanOutput(result && result.text);
         return { text, loop: detectLoop(text) };
       },

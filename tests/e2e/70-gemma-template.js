@@ -1,5 +1,5 @@
 /* Test end-to-end di Mia AI. Plugin Dust simulati: nessun modello vero. */
-/* Errore reale 2026-12-30: con Gemma il template del GGUF fallisce ("Expected 'defined' after 'is'"). */
+/* Errori reali 2026-12-30: il motore non legge i template dei GGUF (Gemma e Qwen3). */
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const root = path.resolve(__dirname, '..', '..');
@@ -16,8 +16,8 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
         listModels: async () => ({ models: ['gemma3-1b-it-q4_k_m','qwen3-0.6b-q4_k_m'].map(id => ({ descriptor: { id }, status: { kind: 'ready', path: '/m/' + id } })) }),
         getModelStatus: async () => ({}) },
       LLM: { loadModel: async () => {}, unloadModel: async () => {}, cancelGeneration: async () => {}, addListener: listener,
-        generate: async (o) => { calls.generate.push(o); return { text: 'Rosa di sera.<end_of_turn>' }; },
-        generateChat: async (o) => { calls.generateChat.push(o); if (o.modelId.startsWith('gemma')) throw new Error("Expected 'defined' after 'is'"); return { text: 'Ciao' }; } }
+        generate: async (o) => { calls.generate.push(o); return { text: o.modelId.startsWith('gemma') ? 'Rosa di sera.<end_of_turn>' : 'Ciao<|im_end|>' }; },
+        generateChat: async (o) => { calls.generateChat.push(o); throw new Error(o.modelId.startsWith('gemma') ? "Expected 'defined' after 'is'" : "Expected ','"); } }
     } };
     localStorage.setItem('miaai_offline_models', JSON.stringify({ 'gemma3-1b-it-q4_k_m': true, 'qwen3-0.6b-q4_k_m': true }));
   });
@@ -29,7 +29,7 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
   console.log('gemma risponde =', await ask('gemma3-1b-it-q4_k_m'));
   console.log('gemma prompt proprio =', await page.evaluate(() => { const c = window.__calls; const p = (c.generate[0] || {}).prompt || ''; return c.generateChat.length === 0 && p.startsWith('<start_of_turn>user\n') && p.includes('Dimmi una poesia<end_of_turn>') && p.endsWith('<start_of_turn>model\n'); }));
   console.log('qwen risponde =', await ask('qwen3-0.6b-q4_k_m'));
-  console.log('qwen usa ancora il template del modello =', await page.evaluate(() => window.__calls.generateChat.length === 1 && window.__calls.generate.length === 1));
+  console.log('qwen prompt proprio =', await page.evaluate(() => { const c = window.__calls; const p = (c.generate[1] || {}).prompt || ''; return c.generateChat.length === 0 && p.startsWith('<|im_start|>system\n') && p.endsWith('<|im_start|>assistant\n<think>\n\n</think>\n\n'); }));
   console.log('ERRORS', JSON.stringify(errs));
   await b.close(); web.close();
 })().catch(e=>{ console.log('FAIL', e.message); process.exit(1); });

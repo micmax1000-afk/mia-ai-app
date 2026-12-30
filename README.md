@@ -124,6 +124,8 @@ In **Impostazioni → Modalità agente → Connettori (MCP)** puoi collegare ser
 [MCP](https://modelcontextprotocol.io) con trasporto «Streamable HTTP» (indirizzo `https://…`, token facoltativo).
 Premi **Prova**: Mia legge gli strumenti del server e puoi disattivare quelli che non servono (troppi strumenti confondono i modelli).
 
+> **Attenzione — niente http dall'app Android:** i collegamenti `http://` dall'app Android **non funzionano più** (traffico in chiaro e contenuti misti disattivati). Usa indirizzi `https://` per connettori MCP, provider personalizzati e qualsiasi server. Bridge e server locali in http non sono supportati dall'app Android. La versione web non cambia per questa scelta (resta soggetta alle regole del browser).
+
 - Gli strumenti compaiono al modello come `mcp_<connettore>_<strumento>`.
 - Se un connettore offre `web_search` o `web_fetch` (per esempio Parallel), Mia nasconde la propria ricerca/lettura web e dice al modello di usare quella del connettore, così non serve nominarlo. Si disattiva con la casella in Impostazioni.
 - Quelli che il server non dichiara «di sola lettura» chiedono sempre conferma. I contenuti restituiti sono trattati come dati, non come istruzioni.
@@ -140,9 +142,9 @@ node bridge/mia-bridge.js --root ~/progetti/mio-progetto
 # opzioni: --token <testo>  --port 8787  --host 0.0.0.0  --readonly
 ```
 
-Il programma stampa token e indirizzo. In Mia: Impostazioni → Modalità agente → Connettori → «Aggiungi», incolla indirizzo (`http://…:8787/mcp`) e token, poi **Prova**.
+Il programma stampa token e indirizzo. **Dall'app Android questo collegamento `http://…:8787/mcp` non funziona più**: l'app accetta solo `https://`, quindi il Bridge in http locale non è supportato sul telefono (serve un tunnel https, per esempio Tailscale, oppure usare la versione web dove il browser lo permette).
 
-- **Raggiungibilità:** di base ascolta solo su `localhost`. Per il telefono sulla stessa Wi-Fi avvia con `--host 0.0.0.0` e usa l'indirizzo IP del computer; da fuori casa serve un tunnel con accesso protetto (per esempio Tailscale). Non esporre la porta a internet.
+- **Raggiungibilità:** di base ascolta solo su `localhost`. L'indirizzo IP del computer sulla stessa Wi-Fi è `http://` e dall'app Android viene bloccato; da fuori casa (e per il telefono in generale) serve un tunnel https con accesso protetto (per esempio Tailscale). Non esporre la porta a internet.
 - **Sicurezza:** il token è obbligatorio e confrontato in tempo costante; con `--host` di rete deve avere almeno 16 caratteri. `read_file`, `write_file`, `edit_file` e `list_dir` non escono dalla cartella di lavoro (nemmeno con `..` o collegamenti simbolici).
   **`run_command` invece è una shell vera, con i tuoi permessi, e non è confinata nella cartella**: l'app chiede conferma a ogni comando, ma chi ha il token può eseguirne quanti vuole. Usa `--readonly` per disattivare comandi, scritture e modifiche.
 - Ogni chiamata viene scritta nel terminale del server.

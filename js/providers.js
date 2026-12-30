@@ -114,6 +114,8 @@
     const m = String((e && e.message) || e || '');
     const who = providerLabel || 'Provider';
     if (e && (e.attachmentError || e.offlineError)) return m; // offline: messaggio già vero e semplice, mai rete/server
+    if (/cleartext|ERR_CLEARTEXT_NOT_PERMITTED|mixed content/i.test(m))
+      return who + ': i collegamenti http:// non sono più permessi nell\'app Android. Usa un indirizzo https:// (Bridge e server locali in http non sono supportati).';
     // Hugging Face (Inference Providers): errori tipici e cosa fare
     if (/Hugging ?Face|huggingface/i.test(who + ' ' + m) && !isConnectionError(e)) {
       if (/\b402\b|credits|exceeded|payment required/i.test(m))
@@ -629,6 +631,7 @@
   function isConnectionError(e) {
     if (e && (e.name === 'AbortError' || e.attachmentError || e.offlineError)) return false; // un modello sul telefono non cade per la connessione
     const m = String((e && e.message) || e || '');
+    if (/cleartext|ERR_CLEARTEXT_NOT_PERMITTED|mixed content/i.test(m)) return false; // http bloccato: riprovare non serve, serve https
     return /connection (abort|reset|closed|refused)|software caused|ECONN(RESET|ABORTED|REFUSED)|socket|timed? ?out|timeout|unexpected end|premature|incomplete|ERR_(NETWORK|CONNECTION|INTERNET|EMPTY)|Failed to fetch|NetworkError|Load failed|network|offline/i.test(m);
   }
 

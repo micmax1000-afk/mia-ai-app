@@ -68,6 +68,28 @@ if app_gradle.exists() and keystore.exists():
 p = Path("android/app/src/main/AndroidManifest.xml")
 text = p.read_text()
 
+# Niente traffico in chiaro dall'app Android (decisione proprietario
+# 2026-12-30: non usa Bridge né server http). capacitor.config.json ha
+# server.cleartext=false e android.allowMixedContent=false, ma il primo
+# da solo non scrive usesCleartextTraffic nel manifest generato: con
+# targetSdk 36 Android blocca gia' http per default, pero' un plugin
+# potrebbe dichiarare usesCleartextTraffic="true" e riaprirlo in merge.
+# Forza false sull'application con tools:replace, idempotente.
+if "xmlns:tools" not in text:
+    text = text.replace(
+        '<manifest xmlns:android="http://schemas.android.com/apk/res/android">',
+        '<manifest xmlns:android="http://schemas.android.com/apk/res/android"\n'
+        '    xmlns:tools="http://schemas.android.com/tools">', 1)
+if 'android:usesCleartextTraffic="false"' not in text:
+    text = re.sub(r'\sandroid:usesCleartextTraffic="(?:true|false)"', '', text, count=1)
+    text, n = re.subn(r'(<application\b)',
+                      r'\1\n        android:usesCleartextTraffic="false"'
+                      r'\n        tools:replace="android:usesCleartextTraffic"',
+                      text, count=1)
+    if n == 0:
+        raise SystemExit("application tag not found")
+p.write_text(text)
+
 # Dust Serve scarica con WorkManager in foreground service di tipo dataSync
 # (ModelDownloadWorker chiama setForeground con FOREGROUND_SERVICE_TYPE_DATA_SYNC),
 # ma il manifest di work-runtime dichiara SystemForegroundService SENZA
