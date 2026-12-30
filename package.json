@@ -27,8 +27,8 @@
     "@capgo/capacitor-share-target": "7.0.8",
     "capacitor-native-settings": "7.0.2",
     "dust-core-capacitor": "0.1.5",
-    "dust-llm-capacitor": "0.2.19",
-    "dust-serve-capacitor": "0.1.20"
+    "dust-llm-capacitor": "0.2.12",
+    "dust-serve-capacitor": "0.1.19"
   },
   "devDependencies": {
     "@capacitor/cli": "7.6.11"

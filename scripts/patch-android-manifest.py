@@ -13,7 +13,9 @@ if variables.exists():
     variables.write_text(v)
 
 # I moduli Dust sono Kotlin: il progetto generato da Capacitor non dichiara
-# il plugin Kotlin nel classpath, aggiungilo (versione allineata a Capacitor).
+# il plugin Kotlin nel classpath, aggiungilo. Versione 2.1.21 obbligatoria:
+# gli AAR Dust sono compilati con Kotlin 2.1 (metadati mv 2.1.0, stdlib
+# 2.1.21) e un compilatore 1.9.x li rifiuta come incompatibili.
 root_gradle = Path("android/build.gradle")
 if root_gradle.exists():
     g = root_gradle.read_text()
@@ -22,7 +24,7 @@ if root_gradle.exists():
     g = re.sub(r"com\.android\.tools\.build:gradle:[0-9.]+", "com.android.tools.build:gradle:8.9.3", g)
     if "kotlin-gradle-plugin" not in g:
         g = g.replace("classpath 'com.android.tools.build:gradle:",
-                      "classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.25'\n        classpath 'com.android.tools.build:gradle:", 1)
+                      "classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.1.21'\n        classpath 'com.android.tools.build:gradle:", 1)
     root_gradle.write_text(g)
 
 p = Path("android/app/src/main/AndroidManifest.xml")

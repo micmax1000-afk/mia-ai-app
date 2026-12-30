@@ -120,7 +120,9 @@
             handles.push(await LLM.addListener('inferenceComplete', (e) => { if (e.modelId === o.id) finish(resolve, { text: e.text || '' }); }));
             handles.push(await LLM.addListener('inferenceFailed', (e) => { if (e.modelId === o.id) finish(reject, new Error(e.error || 'inference failed')); }));
             const req = { modelId: o.id, maxTokens: 512, sampler: { temperature: o.temperature == null ? 0.7 : o.temperature, topP: 0.9, repeatPenalty: 1.1 } };
-            if (prompt) req.prompt = prompt; else req.messages = messages;
+            // Le versioni Dust fissate (LLM 0.2.12) vogliono sempre `prompt`:
+            // se applyTemplate non risponde, costruisci il ChatML di Qwen3 a mano.
+            req.prompt = prompt || messages.map((x) => '<|im_start|>' + x.role + '\n' + x.content + '<|im_end|>').join('\n') + '\n<|im_start|>assistant\n';
             await LLM.streamGenerate(req);
           } catch (e) { finish(reject, e); }
         });
