@@ -1,8 +1,37 @@
+# Workflow APK con pubblicazione della release per l'aggiornamento automatico.
+#
+# PASSO MANUALE (una volta sola): copia tutto questo file in
+# .github/workflows/build-apk.yml, sostituendo il contenuto attuale.
+# (Il connettore GitHub non può scrivere in .github/workflows.)
+# Fallo sul branch della pull request prima di unirla, oppure su main subito
+# dopo l'unione: nel secondo caso quel push crea già la prima release.
+#
+# Cosa fa in più rispetto al workflow attuale:
+# - gira su ogni push (branch inclusi) e sulle pull request: artefatto
+#   APK di prova sempre, release solo da main;
+# - a ogni push su main pubblica una GitHub Release
+#   v<versione>-b<run_number> con l'APK (mia-ai.apk): è quella che l'app
+#   controlla ogni 12 ore per avvisare delle nuove versioni. Il numero di
+#   build nel tag è lo stesso versionCode installato (run_number, come già
+#   impostato dal passo «Versione dell'app»). Le note della release sono il
+#   messaggio del commit. La firma resta quella fissa già in uso: l'APK si
+#   installa sopra la versione precedente senza perdere chat, chiavi e dati.
+# AAR Dust patchato (branch feat/dust-aar-patchato): compila in CI
+# dust-llm-kotlin a commit fissati con parse_special=true e UTF-8 vero
+# (scripts/build-dust-aar.sh, fallisce se la patch non si applica) e lo
+# sostituisce all'AAR Maven via scripts/dust-aar.init.gradle. Il log deve
+# mostrare MIA_DUST_AAR_PATCHATO_USATO e nessun modulo Maven dust-llm-kotlin:
+# la verifica è un passo che fallisce la build, non un controllo a occhio.
+# I workflow tests.yml e pages.yml restano come sono.
+#
 # Build APK — Mia AI (uso personale)
 name: Build APK
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths-ignore:
+      - '**.md'
   push:
     paths-ignore:
       - '**.md'
@@ -15,11 +44,38 @@ jobs:
   android:
     name: Android APK
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Setup Java 17 (build AAR Dust patchato)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Cache AAR Dust patchato
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/mia-dust-aar
+          key: mia-dust-aar-${{ runner.os }}-${{ hashFiles('scripts/build-dust-aar.sh', 'scripts/dust-aar.init.gradle') }}
+
+      - name: Install Android SDK 36 + NDK + CMake pinnati (AAR Dust)
+        run: |
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-36" "build-tools;36.0.0" \
+            "ndk;27.0.12077973" "cmake;3.22.1" 2>&1 | tail -5
+
+      - name: Build AAR Dust patchato (parse_special=true, UTF-8 vero)
+        env:
+          MIA_DUST_AAR_CACHE: ~/.cache/mia-dust-aar
+        run: |
+          chmod +x scripts/build-dust-aar.sh
+          # Lo script espande ~ da solo? No: percorso assoluto esplicito.
+          MIA_DUST_AAR_CACHE="$HOME/.cache/mia-dust-aar" bash scripts/build-dust-aar.sh
+          test -f "$HOME/.cache/mia-dust-aar/dust-llm-kotlin-0.2.3-patchato.aar"
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -75,9 +131,38 @@ jobs:
           mkdir -p "$HOME/.android"
           cp resources/signing/miaai-debug.keystore "$HOME/.android/debug.keystore"
 
+      - name: Verifica AAR Dust patchato usato (mai quello Maven)
+        working-directory: android
+        env:
+          MIA_DUST_AAR_PATCHATO: ~/.cache/mia-dust-aar/dust-llm-kotlin-0.2.3-patchato.aar
+        run: |
+          export MIA_DUST_AAR_PATCHATO="$HOME/.cache/mia-dust-aar/dust-llm-kotlin-0.2.3-patchato.aar"
+          chmod +x gradlew
+          ./gradlew :app:dependencies --configuration debugRuntimeClasspath \
+            --init-script ../scripts/dust-aar.init.gradle --no-daemon \
+            | tee /tmp/dust-dipendenze.log
+          grep -q "MIA_DUST_AAR_PATCHATO_USATO" /tmp/dust-dipendenze.log
+          if grep -q "io.t6x.dust:dust-llm-kotlin" /tmp/dust-dipendenze.log; then
+            echo "ERRORE: l'APK userebbe l'AAR Maven dust-llm-kotlin, non quello patchato" >&2
+            exit 1
+          fi
+          echo "Verifica superata: AAR Dust patchato in uso, modulo Maven assente"
+
+      - name: Test unitari aggiornamenti (plugin app-updater)
+        working-directory: android
+        env:
+          MIA_DUST_AAR_PATCHATO: ~/.cache/mia-dust-aar/dust-llm-kotlin-0.2.3-patchato.aar
+        run: |
+          export MIA_DUST_AAR_PATCHATO="$HOME/.cache/mia-dust-aar/dust-llm-kotlin-0.2.3-patchato.aar"
+          chmod +x gradlew && ./gradlew :app-updater:testDebugUnitTest --init-script ../scripts/dust-aar.init.gradle --no-daemon --stacktrace
+
       - name: Build debug APK
         working-directory: android
-        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon --stacktrace
+        env:
+          MIA_DUST_AAR_PATCHATO: ~/.cache/mia-dust-aar/dust-llm-kotlin-0.2.3-patchato.aar
+        run: |
+          export MIA_DUST_AAR_PATCHATO="$HOME/.cache/mia-dust-aar/dust-llm-kotlin-0.2.3-patchato.aar"
+          chmod +x gradlew && ./gradlew assembleDebug --init-script ../scripts/dust-aar.init.gradle --no-daemon --stacktrace
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
@@ -86,4 +171,41 @@ jobs:
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30
-          
+
+  release:
+    name: Pubblica release aggiornamento
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Scarica artefatto APK
+        uses: actions/download-artifact@v4
+        with:
+          name: mia-ai-debug-apk
+          path: apk
+
+      # Solo push su main: pubblica la release che l'app usa per aggiornarsi.
+      # Il numero di build nel tag (run_number) è lo stesso versionCode
+      # impostato dal passo «Versione dell'app».
+      - name: Pubblica la release per l'aggiornamento automatico
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="v${VERSION}-b${GITHUB_RUN_NUMBER}"
+          APK=$(ls apk/*.apk | head -n 1)
+          cp "$APK" mia-ai.apk
+          git log -1 --pretty=%B > release-notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" mia-ai.apk --clobber
+          else
+            gh release create "$TAG" mia-ai.apk \
+              --title "Mia AI ${VERSION} (build ${GITHUB_RUN_NUMBER})" \
+              --notes-file release-notes.md
+          fi
