@@ -480,13 +480,71 @@
       <h3 class="picker-heading">Modelli cloud · tue chiavi</h3>
       <ul class="conv-list pick-list" id="pickerList"></ul>
       <section class="offline-box" id="offlineBox" aria-labelledby="offlineTitle">
-        <h3 class="picker-heading" id="offlineTitle">Modello offline · sul telefono</h3>
-        <div id="offlineModels"></div>
-        <p class="hint" id="offlineNote">Qwen3 gira sul telefono senza internet e senza chiave. Il download parte solo se tocchi Scarica; il modello non sta nel backup cifrato né nella sincronizzazione.</p>
+        <h3 class="picker-heading" id="offlineTitle">Modelli offline · sul telefono</h3>
+        <p class="hint" id="offlineSummary">Chat e Robottino senza internet e senza chiave. Il download parte solo se tocchi Scarica.</p>
+        <button type="button" class="btn full" id="openOfflineManager">Apri gestore modelli offline</button>
+        <p class="hint" id="offlineNote">I modelli non stanno nel backup cifrato né nella sincronizzazione.</p>
       </section>
       <button type="button" class="btn ghost full" data-open-settings>Aggiungi un modello</button>
       <p class="hint">Ogni modello che usi viene aggiunto qui.</p>
     </div>
+  </div>
+</div>
+
+<div class="sheet offline-manager" id="offlineManager" hidden role="dialog" aria-modal="true" aria-labelledby="offlineManagerTitle">
+  <div class="sheet-card offline-manager-card">
+    <div class="sheet-head offline-manager-head">
+      <button type="button" class="icon-btn" id="backOfflineManager" aria-label="Torna al selettore modello">←</button>
+      <div class="offline-manager-titles">
+        <strong id="offlineManagerTitle">Gestore modelli offline</strong>
+        <small>Sul telefono, senza internet e senza chiave</small>
+      </div>
+      <button type="button" class="icon-btn" id="closeOfflineManager" aria-label="Chiudi gestore modelli">✕</button>
+    </div>
+    <div class="sheet-body offline-manager-body">
+      <div id="offlineCatalog"></div>
+      <section class="offline-custom" aria-labelledby="offlineCustomTitle">
+        <button type="button" class="btn ghost full offline-custom-open" id="toggleCustomModel" aria-expanded="false">＋ Aggiungi modello personalizzato</button>
+        <form id="customModelForm" hidden>
+          <h3 id="offlineCustomTitle">Modello personalizzato GGUF</h3>
+          <p class="hint">Incolla il link HTTPS diretto a un file <b>.gguf</b>, per esempio il link «resolve» di Hugging Face. Mia scarica solo il file modello: nessun codice viene eseguito.</p>
+          <label class="field"><span>Nome del modello</span>
+            <input id="customModelName" maxlength="60" autocomplete="off" placeholder="Es. Il mio modello 1B">
+          </label>
+          <label class="field"><span>Link HTTPS al file .gguf</span>
+            <input id="customModelUrl" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://huggingface.co/…/modello.gguf">
+          </label>
+          <label class="field"><span>Formato chat</span>
+            <select id="customModelTemplate">
+              <option value="chatml">ChatML · Qwen e simili</option>
+              <option value="gemma">Gemma</option>
+              <option value="llama">Llama</option>
+              <option value="generico">Generico</option>
+            </select>
+          </label>
+          <details class="offline-advanced">
+            <summary>Avanzate: impronta SHA-256 facoltativa</summary>
+            <label class="field"><span>SHA-256 (64 caratteri, se la conosci)</span>
+              <input id="customModelSha" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Lascia vuoto se non la conosci">
+            </label>
+          </details>
+          <p class="offline-warning">Fonte e licenza sono a carico tuo. Senza SHA-256 Mia non può controllare l’impronta del file. La dimensione si sa solo quando il download parte: sopra circa 2,5 GB sul Redmi rischi lentezza, calore e memoria piena.</p>
+          <p class="offline-form-error" id="customModelError" role="alert" hidden></p>
+          <button type="submit" class="btn full" id="addCustomModel">Aggiungi modello</button>
+        </form>
+      </section>
+      <p class="hint">Con un modello offline gli strumenti GitHub, web e MCP restano spenti: sul telefono fa chat e Robottino. I modelli scaricati restano solo su questo telefono.</p>
+    </div>
+  </div>
+</div>
+
+<div class="sheet offline-info-sheet" id="offlineInfo" hidden role="dialog" aria-modal="true" aria-labelledby="offlineInfoTitle">
+  <div class="sheet-card">
+    <div class="sheet-head">
+      <strong id="offlineInfoTitle">Dettagli modello</strong>
+      <button type="button" class="icon-btn" id="closeOfflineInfo" aria-label="Chiudi dettagli">✕</button>
+    </div>
+    <div class="sheet-body" id="offlineInfoBody"></div>
   </div>
 </div>
 

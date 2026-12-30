@@ -441,7 +441,7 @@
   const personal = window.MiaAppPersonal({ $, P, settings, LS_SETTINGS, save, toast, uid, current, newChat, selectModel, profile, closeSettings, closeDrawer, autoGrow, setPendingStart: (v) => (pendingStart = v) }); // memoria a blocchi, ricette, personaggi: js/app-personal.js
 
   // ─── Impostazioni: js/app-settings.js ───
-  if (window.MiaOffline) window.MiaOffline.init({ settings, profile, selectModel, closePicker: () => closePicker(), toast });
+  if (window.MiaOffline) window.MiaOffline.init({ settings, profile, selectModel, closePicker: () => closePicker(), openPicker: () => openPicker('switch'), toast });
   let pickerMode = 'switch'; // 'switch' = cambia modello attivo, 'retry' = rigenera l'ultima risposta
   const { restoreSections, showVersion, bindFallbacks, openPicker, closePicker, editMessage,
     openDrawer, closeDrawer: closeDrawerImpl, fillProviderFields, openSettings: openSettingsImpl, saveProviderFields,

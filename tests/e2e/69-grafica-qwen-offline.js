@@ -12,7 +12,7 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
   await page.addInitScript(() => {
     localStorage.setItem('miaai_v1_settings', JSON.stringify({provider:'gemini',profiles:{gemini:{apiKey:'k',model:'gemini-3.6-flash'}},agentEnabled:true,toolPreset:'tutti',autoFallback:false,favorites:[{provider:'gemini',model:'gemini-3.6-flash'}],theme:'dark',temperature:0.7}));
     const listeners = {};
-    const state = { downloaded: {}, downloads: [], chats: [], deleted: [], notifRequests: 0 };
+    const state = { downloaded: {}, downloads: [], chats: [], deleted: [], notifRequests: 0, partial: {}, attempts: {} };
     // Permesso notifiche negato: il download deve partire lo stesso con avviso.
     window.Capacitor = { Plugins: { LocalNotifications: {
       checkPermissions: async () => ({ display: 'prompt' }),
@@ -20,18 +20,23 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
     } } };
     window.__offlineState = state;
     window.__miaOfflinePlugin = {
-      info: async () => ({ totalRamGb: 6, freeBytes: 42000000000, models: Object.fromEntries(Object.keys(state.downloaded).map(id=>[id,{downloaded:true}])) }),
+      info: async () => ({ totalRamGb: 6, freeBytes: 42000000000, models: Object.fromEntries([...Object.keys(state.downloaded).map(id=>[id,{downloaded:true}]), ...Object.entries(state.partial).map(([id,received])=>[id,{downloaded:false,received}])]) }),
       addListener: async (name, fn) => { listeners[name] = fn; return { remove: async () => { delete listeners[name]; } }; },
       download: async (o) => {
         state.downloads.push(o.id);
-        if (listeners.MiaOfflineProgress) listeners.MiaOfflineProgress({ id:o.id, received:o.bytes/2, total:o.bytes });
+        state.attempts[o.id] = (state.attempts[o.id] || 0) + 1;
+        const total = o.bytes || 800000000;
+        const emit = (received, st) => { if (o.onProgress) o.onProgress({ id:o.id, received, total, state:st }); if (listeners.MiaOfflineProgress) listeners.MiaOfflineProgress({ id:o.id, received, total, state:st }); };
+        emit(total/2, 'download');
         await new Promise(r=>setTimeout(r,30));
         if (o.id.includes('0.6b')) throw new Error('checksum mismatch');
+        if ((o.id.includes('gemma') || o.id.startsWith('custom-')) && state.attempts[o.id] === 1) { state.partial[o.id] = total/2; emit(total/2, 'retry'); throw new Error('connessione chiusa'); }
+        delete state.partial[o.id];
         state.downloaded[o.id] = true;
         return { checksumOk:true };
       },
       cancelDownload: async () => {},
-      deleteModel: async (o) => { delete state.downloaded[o.id]; state.deleted.push(o.id); },
+      deleteModel: async (o) => { delete state.downloaded[o.id]; delete state.partial[o.id]; state.deleted.push(o.id); },
       chat: async (o) => {
         state.chats.push(o);
         if (listeners.MiaOfflineToken) { listeners.MiaOfflineToken({id:o.id,text:'Ciao '}); listeners.MiaOfflineToken({id:o.id,text:'offline'}); }
@@ -51,11 +56,14 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
   console.log('preset lettura salvato =', await page.evaluate(()=>JSON.parse(localStorage.getItem('miaai_v1_settings')).toolPreset));
   await page.click('#closeTools');
   await page.click('#modelBtn'); await page.waitForTimeout(300);
-  console.log('offline nel selettore =', await page.evaluate(()=>document.querySelector('#offlineBox').textContent.includes('Qwen3 1.7B')),
-    '| pulsante dimensione =', await page.evaluate(()=>document.querySelector('[data-offline-id="qwen3-1.7b-q4_k_m"]').textContent));
+  console.log('offline nel selettore =', await page.evaluate(()=>document.querySelector('#offlineBox').textContent.includes('gestore modelli offline')));
+  await page.click('#openOfflineManager'); await page.waitForTimeout(300);
+  console.log('gestore aperto =', await page.evaluate(()=>!document.querySelector('#offlineManager').hidden && document.querySelector('#picker').hidden),
+    '| categorie =', await page.evaluate(()=>[...document.querySelectorAll('[data-offline-category]')].map(e=>e.dataset.offlineCategory+':'+e.querySelector('.offline-count').textContent).join(',')),
+    '| pulsante dimensione =', await page.evaluate(()=>document.querySelector('[data-offline-id="qwen3-1.7b-q4_k_m"][data-offline-act="download"]').textContent));
   await page.evaluate(()=>{ window.MiaOffline.MODELS.forEach(m=>{ m.url='https://example.invalid/'+m.id+'.gguf'; m.sha256='a'.repeat(64); }); window.MiaOffline.render(); });
   await page.click('[data-offline-id="qwen3-0.6b-q4_k_m"][data-offline-act="download"]'); await page.waitForTimeout(400);
-  console.log('checksum errato dichiarato =', await page.evaluate(()=>document.querySelector('#offlineBox').textContent.includes('non integro')),
+  console.log('checksum errato dichiarato =', await page.evaluate(()=>document.querySelector('#offlineManager').textContent.includes('non integro')),
     '| modello non pronto =', await page.evaluate(()=>!window.MiaOffline.isReady('qwen3-0.6b-q4_k_m')),
     '| permesso notifiche chiesto =', await page.evaluate(()=>window.__offlineState.notifRequests >= 1));
   await page.click('[data-offline-id="qwen3-1.7b-q4_k_m"][data-offline-act="download"]'); await page.waitForTimeout(500);
@@ -73,8 +81,40 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
     '| badge =', await page.evaluate(()=>document.querySelector('#toolsBadge').textContent));
   await page.click('#closeTools');
   await page.click('#modelBtn'); await page.waitForTimeout(300);
-  await page.click('[data-offline-act="delete"]'); await page.waitForTimeout(400);
+  await page.click('#openOfflineManager'); await page.waitForTimeout(300);
+  await page.click('[data-offline-id="qwen3-1.7b-q4_k_m"][data-offline-act="delete"]'); await page.waitForTimeout(400);
   console.log('modello eliminato =', await page.evaluate(()=>!window.MiaOffline.isReady('qwen3-1.7b-q4_k_m') && window.__offlineState.deleted.length >= 1));
+  console.log('catalogo modelli =', await page.evaluate(()=>window.MiaOffline.MODELS.length),
+    '| gemma nel selettore =', await page.evaluate(()=>document.querySelector('#offlineManager').textContent.includes('Gemma 3 1B')),
+    '| qwen2.5 nel selettore =', await page.evaluate(()=>document.querySelector('#offlineManager').textContent.includes('Qwen2.5 1.5B')));
+  await page.click('[data-offline-id="gemma3-1b-it-q4_k_m"][data-offline-act="download"]'); await page.waitForTimeout(500);
+  console.log('interruzione conserva parziale =', await page.evaluate(()=>document.querySelector('#offlineManager').textContent.includes('Già scaricati')),
+    '| pulsante riprendi =', await page.evaluate(()=>document.querySelector('[data-offline-id="gemma3-1b-it-q4_k_m"][data-offline-act="download"]').textContent.startsWith('Riprendi')));
+  await page.click('[data-offline-id="gemma3-1b-it-q4_k_m"][data-offline-act="download"]'); await page.waitForTimeout(500);
+  console.log('ripresa completata =', await page.evaluate(()=>window.MiaOffline.isReady('gemma3-1b-it-q4_k_m')));
+  await page.click('[data-offline-id="gemma3-1b-it-q4_k_m"][data-offline-act="info"]'); await page.waitForTimeout(200);
+  console.log('info modello =', await page.evaluate(()=>!document.querySelector('#offlineInfo').hidden && document.querySelector('#offlineInfoBody').textContent.includes('Termini Gemma di Google') && document.querySelector('#offlineInfoBody').textContent.includes('RAM consigliata')));
+  await page.click('#closeOfflineInfo');
+  await page.click('#toggleCustomModel'); await page.waitForTimeout(100);
+  await page.fill('#customModelName','Prova Llama');
+  await page.fill('#customModelUrl','http://example.com/modello.gguf');
+  await page.click('#addCustomModel'); await page.waitForTimeout(100);
+  console.log('personalizzato http rifiutato =', await page.evaluate(()=>document.querySelector('#customModelError').textContent.includes('HTTPS')));
+  await page.fill('#customModelUrl','https://utente:segreto@example.com/modello.gguf');
+  await page.click('#addCustomModel'); await page.waitForTimeout(100);
+  console.log('personalizzato credenziali rifiutate =', await page.evaluate(()=>document.querySelector('#customModelError').textContent.includes('credenziali')));
+  await page.fill('#customModelUrl','https://huggingface.co/esempio/modello/resolve/main/prova-llama.gguf');
+  await page.selectOption('#customModelTemplate','llama');
+  console.log('avviso personalizzato =', await page.evaluate(()=>document.querySelector('#customModelForm').textContent.includes('2,5 GB') && document.querySelector('#customModelForm').textContent.includes('Fonte e licenza sono a carico tuo')));
+  await page.click('#addCustomModel'); await page.waitForTimeout(300);
+  const customId = await page.evaluate(()=>window.MiaOffline.allModels().find(m=>m.custom).id);
+  console.log('personalizzato aggiunto =', await page.evaluate(()=>document.querySelector('[data-offline-category="Personalizzati"]').textContent.includes('Prova Llama')));
+  await page.click('[data-offline-id="'+customId+'"][data-offline-act="download"]'); await page.waitForTimeout(500);
+  console.log('personalizzato interrotto conserva =', await page.evaluate(()=>document.querySelector('#offlineManager').textContent.includes('Già scaricati')));
+  await page.click('[data-offline-id="'+customId+'"][data-offline-act="download"]'); await page.waitForTimeout(500);
+  console.log('personalizzato ripreso pronto =', await page.evaluate((id)=>window.MiaOffline.isReady(id), customId));
+  await page.click('[data-offline-id="'+customId+'"][data-offline-act="delete"]'); await page.waitForTimeout(400);
+  console.log('personalizzato eliminato =', await page.evaluate(()=>!window.MiaOffline.allModels().some(m=>m.custom)));
   console.log('overflow =', await page.evaluate(()=>document.documentElement.scrollWidth > 390));
   console.log('ERRORS', JSON.stringify(errs));
   await b.close(); web.close();

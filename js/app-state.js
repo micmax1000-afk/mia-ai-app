@@ -111,7 +111,7 @@
 
   function modelLabel(provider, model) {
     if (provider === 'offline') {
-      const m = global.MiaOffline && global.MiaOffline.MODELS.find((x) => x.id === model);
+      const m = global.MiaOffline && (global.MiaOffline.allModels ? global.MiaOffline.allModels() : global.MiaOffline.MODELS).find((x) => x.id === model);
       return 'Offline · ' + (m ? m.name : model);
     }
     const preset = P.PRESETS[provider] || P.PRESETS.custom;

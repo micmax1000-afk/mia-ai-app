@@ -61,6 +61,40 @@ for perm in ("FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC", "POST_NOTIFIC
             f'    <uses-permission android:name="android.permission.{perm}" />\n</manifest>', 1)
 p.write_text(text)
 
+# Downloader modelli locale (ripresa con Range anche dopo redirect HF,
+# riprove automatiche): copia le sorgenti Java nel progetto generato,
+# dichiara il foreground service dataSync e registra il plugin Capacitor
+# in MainActivity. Il workflow CI non si tocca.
+import shutil
+native_src = Path("native/mia-download/java/it/privato/miaai")
+native_dst = Path("android/app/src/main/java/it/privato/miaai")
+if native_src.exists():
+    native_dst.mkdir(parents=True, exist_ok=True)
+    for java_file in native_src.glob("*.java"):
+        shutil.copyfile(java_file, native_dst / java_file.name)
+    text = p.read_text()
+    if "MiaDownloadService" not in text:
+        service = """
+        <service
+            android:name="it.privato.miaai.MiaDownloadService"
+            android:foregroundServiceType="dataSync"
+            android:exported="false" />
+"""
+        text = text.replace("</application>", service + "    </application>", 1)
+        p.write_text(text)
+    main_activity = native_dst / "MainActivity.java"
+    if main_activity.exists():
+        ma = main_activity.read_text()
+        if "MiaDownloadPlugin" not in ma:
+            if "import android.os.Bundle;" not in ma:
+                ma = ma.replace("import com.getcapacitor.BridgeActivity;",
+                                "import android.os.Bundle;\nimport com.getcapacitor.BridgeActivity;", 1)
+            ma = re.sub(r"(public class MainActivity extends BridgeActivity \{)",
+                        r"\1\n    @Override\n    public void onCreate(Bundle savedInstanceState) {\n"
+                        r"        registerPlugin(MiaDownloadPlugin.class);\n"
+                        r"        super.onCreate(savedInstanceState);\n    }", ma, count=1)
+            main_activity.write_text(ma)
+
 if "android.intent.action.SEND" in text:
     raise SystemExit(0)
 snippet = """

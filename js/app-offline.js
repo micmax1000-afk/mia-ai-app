@@ -6,19 +6,47 @@
 (function (global) {
   'use strict';
   const LS = 'miaai_offline_models';
+  const LS_CUSTOM = 'miaai_offline_custom_models';
+  const RAM_WARN_BYTES = 2500000000;
   const MODELS = [
     {
       id: 'qwen3-1.7b-q4_k_m', name: 'Qwen3 1.7B', quant: 'Q4_K_M',
       bytes: 1282439264, sizeLabel: '1,28 GB', minRamGb: 6, context: 2048,
       url: 'https://huggingface.co/ggml-org/Qwen3-1.7B-GGUF/resolve/daeb8e2d528a760970442092f6bf1e55c3b659eb/Qwen3-1.7B-Q4_K_M.gguf', sha256: 'd2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5',
-      note: 'Consigliato se il telefono ha almeno 6 GB di RAM: italiano migliore, chat e Robottino senza internet.'
+      template: 'chatml', think: true, license: 'Apache 2.0', note: 'Consigliato se il telefono ha almeno 6 GB di RAM: italiano migliore, chat e Robottino senza internet.'
     },
     {
       id: 'qwen3-0.6b-q4_k_m', name: 'Qwen3 0.6B', quant: 'Q4_K_M',
       bytes: 396705472, sizeLabel: '397 MB', minRamGb: 4, context: 2048,
       url: 'https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/50968a4468ef4233ed78cd7c3de230dd1d61a56b/Qwen3-0.6B-Q4_K_M.gguf', sha256: 'ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a',
-      note: 'Alternativa leggera e più veloce: risposte più semplici, meno RAM e meno calore.'
+      template: 'chatml', think: true, license: 'Apache 2.0', note: 'Il più leggero e veloce da scaricare: risposte più semplici, meno RAM e meno calore.'
+    },
+    {
+      id: 'gemma3-1b-it-q4_k_m', name: 'Gemma 3 1B', quant: 'Q4_K_M',
+      bytes: 806058240, sizeLabel: '806 MB', minRamGb: 4, context: 2048,
+      url: 'https://huggingface.co/ggml-org/gemma-3-1b-it-GGUF/resolve/f9c28bcd85737ffc5aef028638d3341d49869c27/gemma-3-1b-it-Q4_K_M.gguf', sha256: '8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135',
+      template: 'gemma', think: false, license: 'Termini Gemma di Google',
+      note: 'Alternativa Google leggera: buon italiano per la dimensione, provala se Qwen non ti convince.'
+    },
+    {
+      id: 'qwen2.5-1.5b-instruct-q4_k_m', name: 'Qwen2.5 1.5B', quant: 'Q4_K_M',
+      bytes: 1117320736, sizeLabel: '1,12 GB', minRamGb: 6, context: 2048,
+      url: 'https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/91cad51170dc346986eccefdc2dd33a9da36ead9/qwen2.5-1.5b-instruct-q4_k_m.gguf', sha256: '6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e',
+      template: 'chatml', think: false, license: 'Apache 2.0',
+      note: 'Generazione precedente Qwen, molto stabile: buon italiano, più lento del piccolo.'
     }
+  ];
+  const META = {
+    'qwen3-0.6b-q4_k_m': { category: 'Consigliati', desc: 'Il più veloce da scaricare e usare: italiano semplice, poco calore.', source: 'Hugging Face · unsloth', abilities: 'Chat brevi, idee, traduzioni semplici e Robottino.', limits: 'Risposte più semplici e a volte imprecise: non è un modello cloud.' },
+    'qwen3-1.7b-q4_k_m': { category: 'Consigliati', desc: 'Italiano migliore della serie leggera, se la RAM basta.', source: 'Hugging Face · ggml-org', abilities: 'Chat, riassunti, traduzioni e Robottino senza internet.', limits: 'Più lento e caldo del piccolo; niente strumenti, web o dati aggiornati.' },
+    'gemma3-1b-it-q4_k_m': { category: 'Leggeri', desc: 'Alternativa Google leggera: buon italiano per la dimensione.', source: 'Hugging Face · ggml-org', abilities: 'Chat quotidiana e Robottino con poco spazio occupato.', limits: 'Licenza Google Gemma; risposte brevi, ragionamento limitato.' },
+    'qwen2.5-1.5b-instruct-q4_k_m': { category: 'Più bravi', desc: 'Qwen stabile e preciso, più lento del piccolo.', source: 'Hugging Face · Qwen ufficiale', abilities: 'Chat più curata, riassunti e testi in italiano.', limits: 'Download grande e risposte più lente sul Redmi.' }
+  };
+  const CATEGORIES = [
+    { name: 'Consigliati', hint: 'Da provare per primi sul Redmi.' },
+    { name: 'Leggeri', hint: 'Meno spazio, meno calore, risposte più semplici.' },
+    { name: 'Più bravi', hint: 'Italiano migliore, download e attesa maggiori.' },
+    { name: 'Personalizzati', hint: 'Modelli GGUF aggiunti da te con un link.' }
   ];
   let api = null;
   let info = null;
@@ -27,7 +55,34 @@
   let lastError = {};
 
   const $ = (s) => document.querySelector(s);
-  const byId = (id) => MODELS.find((m) => m.id === id) || null;
+  function customModels() {
+    try {
+      const list = JSON.parse(localStorage.getItem(LS_CUSTOM) || '[]');
+      return Array.isArray(list) ? list.filter((m) => m && m.id && m.name && m.url).map((m) => Object.assign({ quant: 'GGUF', bytes: 0, sizeLabel: 'dimensione sconosciuta', minRamGb: 0, context: 2048, think: false, license: 'A carico tuo', custom: true, category: 'Personalizzati', desc: 'Modello aggiunto da te con link GGUF.', source: 'Link inserito da te', abilities: 'Chat e Robottino se il formato scelto è quello giusto.', limits: 'Fonte, licenza e compatibilità non verificate da Mia.' }, m)) : [];
+    } catch (_) { return []; }
+  }
+  function saveCustomModels(list) { try { localStorage.setItem(LS_CUSTOM, JSON.stringify(list)); } catch (_) {} }
+  function allModels() { return MODELS.concat(customModels()); }
+  function metaOf(m) { return Object.assign({}, META[m.id] || {}, m); }
+  const byId = (id) => allModels().find((m) => m.id === id) || null;
+  function validateCustom(input) {
+    const name = String((input && input.name) || '').trim();
+    const urlText = String((input && input.url) || '').trim();
+    const template = String((input && input.template) || 'chatml');
+    const sha256 = String((input && input.sha256) || '').trim().toLowerCase();
+    if (!name) return { error: 'Dai un nome al modello, così lo riconosci nel catalogo.' };
+    if (name.length > 60) return { error: 'Nome troppo lungo: massimo 60 caratteri.' };
+    let url;
+    try { url = new URL(urlText); } catch (_) { return { error: 'Link non valido: incolla l’indirizzo completo del file .gguf.' }; }
+    if (url.protocol !== 'https:') return { error: 'Serve un link HTTPS sicuro: i link http non sono accettati.' };
+    if (url.username || url.password) return { error: 'Togli nome utente e password dal link: Mia non accetta credenziali nell’indirizzo.' };
+    if (!/\.gguf$/i.test(url.pathname)) return { error: 'Il link deve puntare direttamente a un file .gguf.' };
+    if (!['chatml', 'gemma', 'llama', 'generico'].includes(template)) return { error: 'Scegli un formato chat tra ChatML, Gemma, Llama o generico.' };
+    if (sha256 && !/^[0-9a-f]{64}$/.test(sha256)) return { error: 'SHA-256 non valida: servono 64 caratteri esadecimali, oppure lascia il campo vuoto.' };
+    if (allModels().some((m) => m.url === url.href)) return { error: 'Questo modello è già nel catalogo.' };
+    const slug = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32) || 'modello';
+    return { model: { id: 'custom-' + slug + '-' + Date.now().toString(36), name, url: url.href, template, sha256 } };
+  }
 
   // Adapter per i plugin Dust (Apache-2.0, Capacitor 7): Serve scarica e
   // verifica SHA-256, LLM esegue GGUF con llama.cpp (streaming + annulla).
@@ -40,8 +95,8 @@
     if (dustAdapterCache) return dustAdapterCache;
     const paths = {};
     let loadedId = null;
-    const descriptor = (m, url) => ({ id: m.id, name: m.name, format: 'gguf', sizeBytes: m.bytes, version: '1', url: url || m.url, sha256: m.sha256, quantization: m.quant });
-    async function registerAll() { for (const m of MODELS) { if (m.url && m.sha256) await Serve.registerModel({ descriptor: descriptor(m) }); } }
+    const descriptor = (m, url) => ({ id: m.id, name: m.name, format: 'gguf', sizeBytes: m.bytes || 0, version: '1', url: url || m.url, sha256: m.sha256 || '', quantization: m.quant });
+    async function registerAll() { for (const m of allModels()) { if (m.url) await Serve.registerModel({ descriptor: descriptor(m) }); } }
     dustAdapterCache = {
       async info() {
         await registerAll();
@@ -56,6 +111,33 @@
             out.models[id] = { downloaded: !!ready, path: paths[id] || '' };
           });
         } catch (_) {}
+        // listModels di Dust dichiara «ready» SENZA percorso file: senza
+        // getModelStatus la chat dopo la riapertura falliva con
+        // «model file not found» anche col modello scaricato (bug reale).
+        for (const m of allModels()) {
+          const e = out.models[m.id];
+          if (e && e.downloaded && !e.path) {
+            try {
+              const st = await Serve.getModelStatus({ modelId: m.id });
+              if (st && st.status && st.status.path) { e.path = st.status.path; paths[m.id] = e.path; }
+            } catch (_) {}
+          }
+        }
+        // Stato reale dal disco dal downloader locale: byte già scaricati
+        // per la ripresa, download attivo anche dopo riapertura app.
+        const dl = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.MiaDownload;
+        if (dl && dl.status) {
+          for (const m of allModels()) {
+            try {
+              const st = await dl.status({ id: m.id });
+              const e = out.models[m.id] || (out.models[m.id] = { downloaded: false, path: '' });
+              if (st.ready) { e.downloaded = true; if (st.path) { e.path = st.path; paths[m.id] = st.path; } }
+              e.received = Number(st.received) || 0;
+              e.downloading = !!st.downloading;
+              e.state = st.state || '';
+            } catch (_) {}
+          }
+        }
         if (navigator.deviceMemory) out.totalRamGb = navigator.deviceMemory;
         try {
           if (navigator.storage && navigator.storage.estimate) {
@@ -73,6 +155,32 @@
       },
       async download(o) {
         const m = byId(o.id);
+        // Downloader locale con ripresa vera: Dust perdeva il file parziale
+        // (pulizia all'avvio + redirect HF che fanno cadere l'header Range).
+        const dl = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.MiaDownload;
+        if (dl && dl.start) {
+          return await new Promise(async (resolve, reject) => {
+            let done = false;
+            const handles = [];
+            const finish = async (fn, v) => { if (done) return; done = true; for (const h of handles) { try { await h.remove(); } catch (_) {} } fn(v); };
+            try {
+              handles.push(await dl.addListener('downloadProgress', (e) => {
+                if (e.id === o.id && o.onProgress) o.onProgress({ id: e.id, received: e.received, total: e.total, state: e.state });
+                if (e.id === o.id && e.state === 'cancelled') finish(reject, new Error('cancelled'));
+              }));
+              handles.push(await dl.addListener('downloadDone', async (e) => {
+                if (e.id !== o.id) return;
+                paths[o.id] = e.path;
+                try { await Serve.registerModel({ descriptor: descriptor(m, o.url) }); } catch (_) {}
+                finish(resolve, { checksumOk: true, path: e.path });
+              }));
+              handles.push(await dl.addListener('downloadError', (e) => {
+                if (e.id === o.id) finish(reject, new Error(e.message || 'download failed'));
+              }));
+              await dl.start({ id: m.id, name: m.name, url: o.url || m.url, sha256: m.sha256, bytes: m.bytes });
+            } catch (e) { finish(reject, e); }
+          });
+        }
         await Serve.registerModel({ descriptor: descriptor(m, o.url) });
         return await new Promise(async (resolve, reject) => {
           let done = false;
@@ -92,11 +200,19 @@
           } catch (e) { finish(reject, e); }
         });
       },
-      async cancelDownload(o) { try { await Serve.cancelDownload({ modelId: o.id }); } catch (_) {} },
+      async cancelDownload(o) {
+        // Annulla ferma il download ma CONSERVA i byte già scaricati:
+        // «Riprendi» riparte da lì, non da capo.
+        const dl = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.MiaDownload;
+        if (dl && dl.cancel) { try { await dl.cancel({ id: o.id }); } catch (_) {} return; }
+        try { await Serve.cancelDownload({ modelId: o.id }); } catch (_) {}
+      },
       async deleteModel(o) {
         if (loadedId === o.id) { try { await LLM.unloadModel({ modelId: o.id }); } catch (_) {} loadedId = null; }
         delete paths[o.id];
-        await Serve.deleteModel({ modelId: o.id });
+        const dl = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.MiaDownload;
+        if (dl && dl.deleteFiles) { try { await dl.deleteFiles({ id: o.id }); } catch (_) {} }
+        try { await Serve.deleteModel({ modelId: o.id }); } catch (_) {}
       },
       async chat(o) {
         const m = byId(o.id);
@@ -121,8 +237,28 @@
             handles.push(await LLM.addListener('inferenceFailed', (e) => { if (e.modelId === o.id) finish(reject, new Error(e.error || 'inference failed')); }));
             const req = { modelId: o.id, maxTokens: 512, sampler: { temperature: o.temperature == null ? 0.7 : o.temperature, topP: 0.9, repeatPenalty: 1.1 } };
             // Le versioni Dust fissate (LLM 0.2.12) vogliono sempre `prompt`:
-            // se applyTemplate non risponde, costruisci il ChatML di Qwen3 a mano.
-            req.prompt = prompt || messages.map((x) => '<|im_start|>' + x.role + '\n' + x.content + '<|im_end|>').join('\n') + '\n<|im_start|>assistant\n';
+            // se applyTemplate non risponde, costruisci a mano il template
+            // giusto per il modello (ChatML per Qwen, turni per Gemma).
+            req.stopSequences = m.template === 'gemma' ? ['<end_of_turn>'] : m.template === 'llama' ? ['<|eot_id|>'] : m.template === 'generico' ? ['\nUtente:'] : ['<|im_end|>'];
+            if (!prompt) {
+              if (m.template === 'gemma') {
+                const sys = messages.filter((x) => x.role === 'system').map((x) => x.content).join('\n');
+                let first = true;
+                prompt = messages.filter((x) => x.role !== 'system').map((x) => {
+                  const role = x.role === 'assistant' ? 'model' : 'user';
+                  const body = first && sys ? sys + '\n\n' + x.content : x.content;
+                  first = false;
+                  return '<start_of_turn>' + role + '\n' + body + '<end_of_turn>\n';
+                }).join('') + '<start_of_turn>model\n';
+              } else if (m.template === 'llama') {
+                prompt = '<|begin_of_text|>' + messages.map((x) => '<|start_header_id|>' + x.role + '<|end_header_id|>\n\n' + x.content + '<|eot_id|>').join('') + '<|start_header_id|>assistant<|end_header_id|>\n\n';
+              } else if (m.template === 'generico') {
+                prompt = messages.map((x) => (x.role === 'system' ? 'Istruzioni' : x.role === 'assistant' ? 'Assistente' : 'Utente') + ': ' + x.content).join('\n\n') + '\n\nAssistente:';
+              } else {
+                prompt = messages.map((x) => '<|im_start|>' + x.role + '\n' + x.content + '<|im_end|>').join('\n') + '\n<|im_start|>assistant\n';
+              }
+            }
+            req.prompt = prompt;
             await LLM.streamGenerate(req);
           } catch (e) { finish(reject, e); }
         });
@@ -161,7 +297,7 @@
     try {
       info = await pl.info();
       const st = saved();
-      MODELS.forEach((m) => {
+      allModels().forEach((m) => {
         if (info && info.models && info.models[m.id] && info.models[m.id].downloaded) st[m.id] = true;
         else if (info && info.models && info.models[m.id]) delete st[m.id];
       });
@@ -174,78 +310,214 @@
     if (ram && ram < 6) return MODELS[1].id;
     return MODELS[0].id;
   }
-  function render() {
-    const box = $('#offlineModels');
-    if (!box) return;
+  function sizeText(m, pr) {
+    if (m.bytes) return m.sizeLabel;
+    if (pr && pr.total) return fmtBytes(pr.total);
+    const e = info && info.models && info.models[m.id];
+    if (e && e.received && isReady(m.id)) return fmtBytes(e.received);
+    return 'dimensione sconosciuta';
+  }
+  function renderSummary() {
+    const el = $('#offlineSummary');
+    if (!el) return;
+    const ready = allModels().filter((m) => isReady(m.id));
+    const active = api && api.settings.provider === 'offline' ? byId(api.profile('offline').model) : null;
+    el.textContent = active
+      ? 'In uso: ' + active.name + ' · senza internet. Tocca per scaricare, cambiare o eliminare modelli.'
+      : ready.length
+        ? ready.length + (ready.length === 1 ? ' modello pronto' : ' modelli pronti') + ' sul telefono: ' + ready.map((m) => m.name).join(', ') + '.'
+        : 'Chat e Robottino senza internet e senza chiave. Il download parte solo se tocchi Scarica.';
+  }
+  function modelCard(m) {
+    const meta = metaOf(m);
     const pl = plugin();
     const rec = recommended();
+    const ready = isReady(m.id);
+    const active = api && api.settings.provider === 'offline' && api.profile('offline').model === m.id;
+    const e = info && info.models && info.models[m.id];
+    const partial = !ready && e ? (e.received || 0) : 0;
+    const isDownloading = downloading === m.id || !!(e && e.downloading);
+    const pr = progress[m.id] || { received: partial, total: m.bytes || 0 };
+    const total = pr.total || m.bytes || 0;
+    const card = document.createElement('article');
+    card.className = 'offline-card' + (active ? ' is-active' : '');
+    card.dataset.offlineModel = m.id;
+    const top = document.createElement('div');
+    top.className = 'offline-card-top';
+    const mark = document.createElement('div');
+    mark.className = 'offline-mark';
+    mark.setAttribute('aria-hidden', 'true');
+    mark.textContent = (m.name || 'M').trim().charAt(0).toUpperCase();
+    const titles = document.createElement('div');
+    titles.className = 'offline-card-titles';
+    const h = document.createElement('h4');
+    h.textContent = m.name;
+    const desc = document.createElement('p');
+    desc.textContent = meta.desc || m.note || '';
+    titles.append(h, desc);
+    const infoBtn = document.createElement('button');
+    infoBtn.type = 'button';
+    infoBtn.className = 'offline-info-btn';
+    infoBtn.textContent = 'i';
+    infoBtn.setAttribute('aria-label', 'Dettagli di ' + m.name);
+    infoBtn.dataset.offlineAct = 'info';
+    infoBtn.dataset.offlineId = m.id;
+    top.append(mark, titles, infoBtn);
+    card.appendChild(top);
+    const badges = document.createElement('div');
+    badges.className = 'offline-badges';
+    const badge = (text, cls) => { const b = document.createElement('span'); b.className = 'offline-badge ' + (cls || ''); b.textContent = text; badges.appendChild(b); };
+    badge(sizeText(m, pr));
+    if (m.quant && !m.custom) badge(m.quant);
+    if (m.id === rec) badge('Consigliato per te', 'strong');
+    if (m.minRamGb) badge('RAM ' + m.minRamGb + ' GB+');
+    if (active) badge('In uso', 'strong');
+    else if (ready) badge('Pronto');
+    else if (isDownloading) badge('In download');
+    else if (partial > 0) badge('Parziale');
+    card.appendChild(badges);
+    const lic = document.createElement('p');
+    lic.className = 'offline-license';
+    lic.textContent = 'Licenza: ' + (m.license || 'Apache 2.0') + (m.custom && !m.sha256 ? ' · impronta non controllata' : '');
+    card.appendChild(lic);
+    if (isDownloading || partial > 0) {
+      const pct = total ? Math.min(100, Math.round((pr.received / total) * 100)) : 0;
+      const bar = document.createElement('div');
+      bar.className = 'offline-progress';
+      bar.setAttribute('role', 'progressbar');
+      bar.setAttribute('aria-valuenow', String(pct));
+      bar.innerHTML = '<i style="width:' + pct + '%"></i>';
+      const t = document.createElement('p');
+      t.className = 'offline-status';
+      const speed = pr.speed ? ' · ' + fmtBytes(pr.speed) + '/s' : '';
+      const eta = pr.speed && total > pr.received ? ' · circa ' + Math.max(1, Math.round((total - pr.received) / pr.speed / 60)) + ' min' : '';
+      const amount = total ? fmtBytes(pr.received || 0) + ' di ' + fmtBytes(total) + ' (' + pct + '%)' : fmtBytes(pr.received || 0) + ' scaricati';
+      t.textContent = !isDownloading
+        ? 'Già scaricati ' + amount + ': Riprendi continua da lì.'
+        : pr.state === 'retry'
+          ? 'Connessione interrotta: ' + amount + '. Riprovo da solo, senza ricominciare da capo.'
+          : pr.state === 'verify'
+            ? 'Download completo: verifico che il file sia integro…'
+            : 'Download in corso: ' + amount + speed + eta + '. Puoi annullare e riprendere dopo.';
+      card.append(bar, t);
+      if (total > RAM_WARN_BYTES) {
+        const w = document.createElement('p');
+        w.className = 'offline-warning';
+        w.textContent = 'Attenzione: supera circa 2,5 GB. Sul Redmi può essere lento, scaldare o chiudersi per memoria.';
+        card.appendChild(w);
+      }
+    }
+    if (lastError[m.id]) {
+      const er = document.createElement('p');
+      er.className = 'offline-error';
+      er.textContent = lastError[m.id];
+      card.appendChild(er);
+    }
+    const actions = document.createElement('div');
+    actions.className = 'offline-actions';
+    const mk = (label, act, cls) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn ' + (cls || 'ghost');
+      b.textContent = label;
+      b.dataset.offlineAct = act;
+      b.dataset.offlineId = m.id;
+      actions.appendChild(b);
+      return b;
+    };
+    if (isDownloading) mk('Annulla download', 'cancel');
+    else if (!ready) {
+      const rest = total && partial ? ' · restano ' + fmtBytes(Math.max(0, total - partial)) : '';
+      const b = mk(partial > 0 ? 'Riprendi' + rest : 'Scarica · ' + sizeText(m, pr), 'download', 'offline-primary');
+      b.disabled = !pl || !m.url || (!m.custom && !m.sha256);
+      if (!pl) b.title = 'Disponibile solo nell’app Android con motore offline';
+      if (partial > 0) mk('Elimina parziale', 'delete');
+      else if (m.custom) mk('Rimuovi dal catalogo', 'delete');
+    } else {
+      if (!active) mk('Usa', 'use', 'offline-primary');
+      else { const b = mk('In uso', 'use', 'offline-primary'); b.disabled = true; }
+      mk('Elimina', 'delete');
+    }
+    card.appendChild(actions);
+    return card;
+  }
+  function render() {
+    renderSummary();
+    const box = $('#offlineCatalog');
+    if (!box) return;
+    const pl = plugin();
     box.innerHTML = '';
     if (!pl) {
       const p = document.createElement('p');
-      p.className = 'hint';
+      p.className = 'offline-warning';
       p.textContent = isNative()
         ? 'Motore offline non presente in questa build: serve l’APK con il plugin llama.cpp.'
-        : 'Non disponibile nella versione web: il modello offline funziona solo nell’app Android.';
+        : 'Non disponibile nella versione web: i modelli offline funzionano solo nell’app Android.';
       box.appendChild(p);
     }
     if (info && (info.totalRamGb || info.freeBytes)) {
       const p = document.createElement('p');
-      p.className = 'hint';
+      p.className = 'hint offline-device';
       p.textContent = 'Telefono: ' + (info.totalRamGb ? 'RAM circa ' + info.totalRamGb + ' GB' : '') +
         (info.freeBytes ? ' · spazio libero ' + fmtBytes(info.freeBytes) : '') + '.';
       box.appendChild(p);
     }
-    MODELS.forEach((m) => {
-      const ready = isReady(m.id);
-      const active = api && api.settings.provider === 'offline' && api.profile('offline').model === m.id;
-      const div = document.createElement('div');
-      div.className = 'offline-model';
-      div.dataset.offlineModel = m.id;
-      const h = document.createElement('h4');
-      h.textContent = m.name + ' · ' + m.quant + (m.id === rec ? ' · consigliato' : '') + (active ? ' · in uso' : ready ? ' · pronto' : '');
-      const p = document.createElement('p');
-      p.textContent = m.note + ' Contesto ' + m.context + ' token. Licenza Apache 2.0.';
-      div.append(h, p);
-      if (downloading === m.id) {
-        const pr = progress[m.id] || {};
-        const pct = pr.total ? Math.min(100, Math.round((pr.received / pr.total) * 100)) : 0;
-        const bar = document.createElement('div');
-        bar.className = 'offline-progress';
-        bar.innerHTML = '<i style="width:' + pct + '%"></i>';
-        const t = document.createElement('p');
-        t.textContent = 'Download in corso: ' + pct + '% (' + fmtBytes(pr.received || 0) + ' di ' + m.sizeLabel + '). Puoi annullare.';
-        div.append(bar, t);
+    const models = allModels();
+    CATEGORIES.forEach((cat) => {
+      const list = models.filter((m) => (metaOf(m).category || 'Personalizzati') === cat.name);
+      if (!list.length && cat.name !== 'Personalizzati') return;
+      const sec = document.createElement('section');
+      sec.className = 'offline-category';
+      sec.dataset.offlineCategory = cat.name;
+      const head = document.createElement('div');
+      head.className = 'offline-category-head';
+      const h = document.createElement('h3');
+      h.textContent = cat.name;
+      const count = document.createElement('span');
+      count.className = 'offline-count';
+      count.textContent = String(list.length);
+      head.append(h, count);
+      const hint = document.createElement('p');
+      hint.className = 'hint';
+      hint.textContent = cat.hint;
+      sec.append(head, hint);
+      if (!list.length) {
+        const empty = document.createElement('p');
+        empty.className = 'offline-empty';
+        empty.textContent = 'Nessun modello personalizzato: aggiungine uno con un link GGUF qui sotto.';
+        sec.appendChild(empty);
       }
-      if (lastError[m.id]) {
-        const e = document.createElement('p');
-        e.className = 'hint';
-        e.textContent = lastError[m.id];
-        div.appendChild(e);
-      }
-      const actions = document.createElement('div');
-      actions.className = 'offline-actions';
-      const mk = (label, act, cls) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'btn small ' + (cls || 'ghost');
-        b.textContent = label;
-        b.dataset.offlineAct = act;
-        b.dataset.offlineId = m.id;
-        actions.appendChild(b);
-        return b;
-      };
-      if (downloading === m.id) mk('Annulla download', 'cancel');
-      else if (!ready) {
-        const b = mk('Scarica ' + m.name + ' · ' + m.sizeLabel, 'download', '');
-        b.disabled = !pl || !m.url || !m.sha256;
-        if (!m.url || !m.sha256) b.title = 'Fonte del modello non ancora verificata';
-      } else {
-        if (!active) mk('Usa offline', 'use', '');
-        mk('Elimina modello', 'delete');
-      }
-      div.appendChild(actions);
-      box.appendChild(div);
+      list.forEach((m) => sec.appendChild(modelCard(m)));
+      box.appendChild(sec);
     });
+  }
+  function openInfo(m) {
+    const meta = metaOf(m);
+    const body = $('#offlineInfoBody');
+    const sheet = $('#offlineInfo');
+    if (!body || !sheet) return;
+    $('#offlineInfoTitle').textContent = m.name;
+    body.innerHTML = '';
+    const rows = [
+      ['Dimensione', sizeText(m) + (m.quant && !m.custom ? ' · ' + m.quant : '')],
+      ['Fonte', meta.source || 'Hugging Face'],
+      ['Licenza', m.license || 'Apache 2.0'],
+      ['RAM consigliata', m.minRamGb ? 'Almeno ' + m.minRamGb + ' GB' : 'Non dichiarata: modelli sopra circa 2,5 GB sono sconsigliati sul Redmi'],
+      ['Contesto', (m.context || 2048) + ' token'],
+      ['Formato chat', m.template === 'gemma' ? 'Gemma' : m.template === 'llama' ? 'Llama' : m.template === 'generico' ? 'Generico' : 'ChatML'],
+      ['Cosa sa fare', meta.abilities || 'Chat e Robottino senza internet.'],
+      ['Limiti', meta.limits || 'Modello piccolo sul telefono: niente strumenti, web o dati aggiornati.'],
+      ['Controllo file', m.sha256 ? 'Impronta SHA-256 verificata a fine download.' : 'Nessuna impronta SHA-256: Mia non può verificare che il file sia quello atteso.']
+    ];
+    const dl = document.createElement('dl');
+    dl.className = 'offline-info-list';
+    rows.forEach(([k, v]) => {
+      const dt = document.createElement('dt'); dt.textContent = k;
+      const dd = document.createElement('dd'); dd.textContent = v;
+      dl.append(dt, dd);
+    });
+    body.appendChild(dl);
+    sheet.hidden = false;
   }
   // Il download Dust gira in foreground service con notifica di avanzamento:
   // chiedi il permesso notifiche (Android 13+) prima di partire. Se negato
@@ -263,37 +535,53 @@
   async function download(m) {
     const pl = plugin();
     if (!pl || downloading) return;
-    if (!m.url || !m.sha256) { lastError[m.id] = 'Fonte del modello non verificata: download bloccato.'; return render(); }
-    const ok = global.confirm('Scaricare ' + m.name + ' (' + m.sizeLabel + ')?\n\nUsa il Wi-Fi se puoi: con i dati mobili il download consuma ' + m.sizeLabel + ' del tuo piano. Il file resta solo sul telefono e puoi eliminarlo quando vuoi.');
+    if (!m.url || (!m.custom && !m.sha256)) { lastError[m.id] = 'Fonte del modello non verificata: download bloccato.'; return render(); }
+    const size = sizeText(m);
+    const ok = global.confirm('Scaricare ' + m.name + ' (' + size + ')?\n\nUsa il Wi-Fi se puoi' + (m.bytes ? ': con i dati mobili il download consuma ' + size + ' del tuo piano.' : ': la dimensione si saprà quando il download parte e con i dati mobili potrebbe consumare molto.') + ' Il file resta solo sul telefono e puoi eliminarlo quando vuoi.');
     if (!ok) return;
     if (!(await askNotificationPermission()) && api) {
       api.toast('Notifiche spente: il download continua, ma l’avanzamento si vede solo in questa schermata.');
     }
     downloading = m.id;
-    progress[m.id] = { received: 0, total: m.bytes };
+    const already = info && info.models && info.models[m.id] ? (info.models[m.id].received || 0) : 0;
+    progress[m.id] = { received: already, total: m.bytes || 0 };
     delete lastError[m.id];
     render();
     let handle = null;
-    try {
-      if (pl.addListener) {
-        handle = await pl.addListener('MiaOfflineProgress', (ev) => {
-          if (ev && ev.id === m.id) { progress[m.id] = ev; render(); }
-        });
+    let lastAt = Date.now();
+    let lastBytes = already;
+    const onProgress = (ev) => {
+      if (!ev || ev.id !== m.id) return;
+      const now = Date.now();
+      const dt = (now - lastAt) / 1000;
+      let speed = progress[m.id] && progress[m.id].speed;
+      if (dt >= 1 && ev.received > lastBytes) {
+        const inst = (ev.received - lastBytes) / dt;
+        speed = speed ? speed * 0.6 + inst * 0.4 : inst;
+        lastAt = now; lastBytes = ev.received;
       }
-      const out = await pl.download({ id: m.id, url: m.url, sha256: m.sha256, bytes: m.bytes });
+      progress[m.id] = { received: ev.received, total: ev.total || m.bytes || 0, state: ev.state, speed };
+      if (ev.total && !m.bytes) { const list = customModels(); const c = list.find((x) => x.id === m.id); if (c && c.bytes !== ev.total) { c.bytes = ev.total; c.sizeLabel = fmtBytes(ev.total); saveCustomModels(list); } }
+      render();
+    };
+    try {
+      if (pl.addListener) handle = await pl.addListener('MiaOfflineProgress', onProgress);
+      const out = await pl.download({ id: m.id, url: m.url, sha256: m.sha256, bytes: m.bytes, onProgress });
       if (out && out.checksumOk === false) throw new Error('checksum');
       const st = saved(); st[m.id] = true; saveState(st);
       await refresh();
       if (api) api.toast(m.name + ' pronto: ora funziona anche senza internet');
     } catch (e) {
       const msg = String((e && e.message) || e || '');
+      // A errore o annulla i byte già scaricati RESTANO: «Riprendi»
+      // continua da lì. Prima qui si cancellava tutto e si ripartiva da capo.
       lastError[m.id] = /checksum|sha/i.test(msg)
         ? 'File scaricato non integro (checksum diverso): è stato rimosso, non verrà usato. Riprova con una connessione stabile.'
         : /cancel|annull/i.test(msg)
-          ? 'Download annullato. Nessun modello è stato attivato.'
-          : 'Download non riuscito: ' + msg.slice(0, 160) + '. Controlla connessione e spazio libero, poi riprova.';
+          ? 'Download annullato: i byte già scaricati restano sul telefono, Riprendi continua da lì.'
+          : 'Download interrotto (' + msg.slice(0, 120) + '): i byte già scaricati restano, tocca Riprendi quando la rete torna.';
       const st = saved(); delete st[m.id]; saveState(st);
-      try { if (pl.deleteModel) await pl.deleteModel({ id: m.id }); } catch (_) {}
+      await refresh();
     } finally {
       downloading = null;
       if (handle && handle.remove) try { await handle.remove(); } catch (_) {}
@@ -304,19 +592,23 @@
     const m = byId(id);
     const pl = plugin();
     if (!m) return;
+    if (act === 'info') { openInfo(m); return; }
     if (act === 'download') return download(m);
     if (act === 'cancel') { if (pl && pl.cancelDownload) await pl.cancelDownload({ id }); return; }
     if (act === 'use') {
       if (!isReady(id)) return;
       api.selectModel('offline', id);
+      const mgr = $('#offlineManager'); if (mgr) mgr.hidden = true;
       api.closePicker();
       api.toast('Modello offline: ' + m.name + ' (strumenti spenti)');
       return;
     }
     if (act === 'delete') {
-      if (!global.confirm('Eliminare ' + m.name + ' dal telefono? Libera ' + m.sizeLabel + '. Potrai riscaricarlo.')) return;
+      if (!global.confirm('Eliminare ' + m.name + ' dal telefono?' + (m.bytes ? ' Libera ' + sizeText(m) + '.' : '') + (m.custom ? ' Verrà tolto anche dal catalogo.' : ' Potrai riscaricarlo.'))) return;
       try { if (pl && pl.deleteModel) await pl.deleteModel({ id }); } catch (_) {}
       const st = saved(); delete st[id]; saveState(st);
+      if (m.custom) saveCustomModels(customModels().filter((x) => x.id !== id));
+      delete progress[id]; delete lastError[id];
       await refresh();
       render();
       if (api) api.toast('Modello eliminato: spazio liberato');
@@ -326,7 +618,7 @@
     const pl = plugin();
     const m = byId(cfg.model);
     if (!pl || !m) throw new Error('Modello offline non disponibile in questa build. Scegli un modello cloud oppure installa l’APK con Qwen3.');
-    if (!isReady(m.id)) throw new Error(m.name + ' non è scaricato. Apri il selettore modello e tocca «Scarica ' + m.name + ' · ' + m.sizeLabel + '».');
+    if (!isReady(m.id)) throw new Error(m.name + ' non è scaricato. Apri il selettore modello e tocca «Scarica ' + m.name + '» nel gestore modelli offline.');
     const hasAtt = messages.some((x) => (x.attachments || []).some((a) => a.data && !a.dropped));
     if (hasAtt) {
       const e = new Error('Qwen3 offline legge solo testo: togli gli allegati oppure scegli un modello cloud per foto e PDF.');
@@ -337,7 +629,7 @@
       .filter((x) => x.role === 'user' || x.role === 'assistant')
       .slice(-12)
       .map((x) => ({ role: x.role, content: String(x.content || '').slice(0, 6000) }));
-    const system = 'Sei Mia, un’assistente personale. Rispondi in italiano, in modo chiaro e breve. Sei un modello piccolo sul telefono, senza internet e senza strumenti: se ti chiedono dati aggiornati, GitHub o azioni, dillo e suggerisci un modello cloud. /no_think\n' + String(cfg.systemPrompt || '').slice(0, 1500);
+    const system = 'Sei Mia, un’assistente personale. Rispondi in italiano, in modo chiaro e breve. Sei un modello piccolo sul telefono, senza internet e senza strumenti: se ti chiedono dati aggiornati, GitHub o azioni, dillo e suggerisci un modello cloud.' + (m.think ? ' /no_think' : '') + '\n' + String(cfg.systemPrompt || '').slice(0, 1500);
     let full = '';
     let handle = null;
     try {
@@ -355,8 +647,10 @@
       return { text, toolCalls: [], usage: null, truncated: false };
     } catch (e) {
       const msg = String((e && e.message) || e || '');
-      if (/memory|ram|oom|alloc/i.test(msg)) throw new Error('Memoria insufficiente per ' + m.name + ' su questo telefono. Chiudi altre app, oppure usa Qwen3 0.6B o un modello cloud.');
-      throw e;
+      if (/memory|ram|oom|alloc/i.test(msg)) throw new Error('Memoria insufficiente per ' + m.name + ' su questo telefono. Chiudi altre app, oppure usa Qwen3 0.6B, Gemma 3 1B o un modello cloud. (Dettaglio: ' + msg.slice(0, 120) + ')');
+      if (/not found|no such|path/i.test(msg)) throw new Error('Non trovo il file di ' + m.name + ' sul telefono: apri il selettore modello, elimina il modello e riscaricalo. (Dettaglio: ' + msg.slice(0, 120) + ')');
+      if (/architecture|unsupported|format/i.test(msg)) throw new Error(m.name + ' non è supportato dal motore offline di questa build: prova un altro modello dal selettore. (Dettaglio: ' + msg.slice(0, 120) + ')');
+      throw new Error(m.name + ' offline non ha risposto: riprova, oppure scegli un altro modello offline o cloud. (Dettaglio tecnico: ' + msg.slice(0, 160) + ')');
     } finally {
       if (handle && handle.remove) try { await handle.remove(); } catch (_) {}
     }
@@ -365,13 +659,28 @@
     const pl = plugin();
     if (pl && pl.stop) { try { pl.stop(); } catch (_) {} }
   }
+  function openManager() {
+    const mgr = $('#offlineManager');
+    if (!mgr) return;
+    if (api) api.closePicker();
+    mgr.hidden = false;
+    render();
+    refresh().then(render);
+  }
+  function closeManager(backToPicker) {
+    const mgr = $('#offlineManager');
+    if (mgr) mgr.hidden = true;
+    const infoSheet = $('#offlineInfo');
+    if (infoSheet) infoSheet.hidden = true;
+    if (backToPicker && api && api.openPicker) api.openPicker();
+  }
   function init(a) {
     api = a;
-    const box = $('#offlineModels');
-    if (box) box.addEventListener('click', (e) => {
+    const mgr = $('#offlineManager');
+    if (mgr) mgr.addEventListener('click', (e) => {
+      if (e.target.id === 'offlineManager') return closeManager(false);
       const b = e.target.closest('[data-offline-act]');
       if (b && !b.disabled) {
-        // Nessun errore del percorso offline deve restare silenzioso.
         Promise.resolve(onAction(b.dataset.offlineAct, b.dataset.offlineId)).catch((err) => {
           lastError[b.dataset.offlineId] = 'Operazione non riuscita: ' + String((err && err.message) || err || 'errore sconosciuto').slice(0, 160) + '. Riprova.';
           downloading = null;
@@ -379,8 +688,51 @@
         });
       }
     });
+    const openBtn = $('#openOfflineManager');
+    if (openBtn) openBtn.addEventListener('click', openManager);
+    const backBtn = $('#backOfflineManager');
+    if (backBtn) backBtn.addEventListener('click', () => closeManager(true));
+    const closeBtn = $('#closeOfflineManager');
+    if (closeBtn) closeBtn.addEventListener('click', () => closeManager(false));
+    const infoSheet = $('#offlineInfo');
+    const closeInfo = $('#closeOfflineInfo');
+    if (closeInfo) closeInfo.addEventListener('click', () => { if (infoSheet) infoSheet.hidden = true; });
+    if (infoSheet) infoSheet.addEventListener('click', (e) => { if (e.target.id === 'offlineInfo') infoSheet.hidden = true; });
+    const toggle = $('#toggleCustomModel');
+    const form = $('#customModelForm');
+    if (toggle && form) toggle.addEventListener('click', () => {
+      form.hidden = !form.hidden;
+      toggle.setAttribute('aria-expanded', String(!form.hidden));
+      if (!form.hidden) { const n = $('#customModelName'); if (n) n.focus(); }
+    });
+    if (form) form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const errEl = $('#customModelError');
+      const out = validateCustom({
+        name: $('#customModelName').value,
+        url: $('#customModelUrl').value,
+        template: $('#customModelTemplate').value,
+        sha256: $('#customModelSha').value
+      });
+      if (out.error) {
+        if (errEl) { errEl.textContent = out.error; errEl.hidden = false; }
+        return;
+      }
+      if (errEl) errEl.hidden = true;
+      const list = customModels();
+      list.push(out.model);
+      saveCustomModels(list);
+      form.reset();
+      form.hidden = true;
+      if (toggle) toggle.setAttribute('aria-expanded', 'false');
+      render();
+      refresh().then(render);
+      if (api) api.toast(out.model.name + ' aggiunto: ora tocca Scarica nella categoria Personalizzati');
+      const card = document.querySelector('[data-offline-model="' + out.model.id + '"]');
+      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
     refresh().then(render);
     render();
   }
-  global.MiaOffline = { MODELS, init, render, refresh, isReady, chat, stop, plugin };
+  global.MiaOffline = { MODELS, allModels, validateCustom, openManager, closeManager, init, render, refresh, isReady, chat, stop, plugin };
 })(window);
