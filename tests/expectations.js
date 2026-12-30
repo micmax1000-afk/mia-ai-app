@@ -638,6 +638,8 @@ module.exports = {
     /gemma prompt proprio = true/,
     /qwen risponde = Ciao/,
     /qwen prompt proprio = true/,
+    /batch grande quanto il contesto = true/,
+    /chat lunga accorciata = true/,
     /^ERRORS \[\]/m
   ],
   '71-aggiornamenti.js': [

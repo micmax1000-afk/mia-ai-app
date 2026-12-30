@@ -276,7 +276,10 @@
         if (!paths[o.id]) throw new Error('model file not found');
         if (loadedId !== o.id) {
           if (loadedId) { try { await LLM.unloadModel({ modelId: loadedId }); } catch (_) {} }
-          await LLM.loadModel({ descriptor: descriptor(m, paths[o.id]), config: { contextSize: o.context || 2048, batchSize: 256, nGpuLayers: 0 }, priority: 1 });
+          await LLM.loadModel({ descriptor: descriptor(m, paths[o.id]),
+          // Il motore legge tutto il prompt in una sola volta: se il batch è
+          // più piccolo del prompt, llama.cpp chiude l'app (ggml_abort).
+          config: { contextSize: o.context || 2048, batchSize: o.context || 2048, nGpuLayers: 0 }, priority: 1 });
           loadedId = o.id;
         }
         const messages = [{ role: 'system', content: o.system }].concat(o.messages || []);
@@ -293,6 +296,14 @@
         // Il motore non legge i template dei file (Gemma: «Expected 'defined'
         // after 'is'»; Qwen3: «Expected ','»): prompt sempre costruito qui.
         // Qwen3: blocco di ragionamento vuoto = risponde senza «thinking».
+        // Prompt + risposta devono stare nel contesto: via i messaggi più
+        // vecchi (circa 2 caratteri per token, stima prudente).
+        const maxChars = ((o.context || 2048) - 384) * 2;
+        const size = () => messages.reduce((n, x) => n + x.content.length, 0);
+        while (messages.length > 2 && size() > maxChars) messages.splice(1, 1);
+        while (messages.length > 1 && messages[1].role === 'assistant') messages.splice(1, 1);
+        const last = messages[messages.length - 1];
+        if (size() > maxChars) messages[messages.length - 1] = { role: last.role, content: last.content.slice(0, Math.max(200, maxChars - (size() - last.content.length))) };
         const prompt = buildPrompt(m, messages) + (m.think ? '<think>\n\n</think>\n\n' : '');
         const result = await LLM.generate({ modelId: o.id, prompt, maxTokens: 384, sampler });
         const text = cleanOutput(result && result.text);

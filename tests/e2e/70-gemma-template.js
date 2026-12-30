@@ -15,7 +15,7 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
       Serve: { registerModel: async () => {}, addListener: listener,
         listModels: async () => ({ models: ['gemma3-1b-it-q4_k_m','qwen3-0.6b-q4_k_m'].map(id => ({ descriptor: { id }, status: { kind: 'ready', path: '/m/' + id } })) }),
         getModelStatus: async () => ({}) },
-      LLM: { loadModel: async () => {}, unloadModel: async () => {}, cancelGeneration: async () => {}, addListener: listener,
+      LLM: { loadModel: async (o) => { (window.__loads = window.__loads || []).push(o.config); }, unloadModel: async () => {}, cancelGeneration: async () => {}, addListener: listener,
         generate: async (o) => { calls.generate.push(o); return { text: o.modelId.startsWith('gemma') ? 'Rosa di sera.<end_of_turn>' : 'Ciao<|im_end|>' }; },
         generateChat: async (o) => { calls.generateChat.push(o); throw new Error(o.modelId.startsWith('gemma') ? "Expected 'defined' after 'is'" : "Expected ','"); } }
     } };
@@ -30,6 +30,15 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
   console.log('gemma prompt proprio =', await page.evaluate(() => { const c = window.__calls; const p = (c.generate[0] || {}).prompt || ''; return c.generateChat.length === 0 && p.startsWith('<start_of_turn>user\n') && p.includes('Dimmi una poesia<end_of_turn>') && p.endsWith('<start_of_turn>model\n'); }));
   console.log('qwen risponde =', await ask('qwen3-0.6b-q4_k_m'));
   console.log('qwen prompt proprio =', await page.evaluate(() => { const c = window.__calls; const p = (c.generate[1] || {}).prompt || ''; return c.generateChat.length === 0 && p.startsWith('<|im_start|>system\n') && p.endsWith('<|im_start|>assistant\n<think>\n\n</think>\n\n'); }));
+console.log('batch grande quanto il contesto =', await page.evaluate(() => window.__loads.length > 0 && window.__loads.every((c) => c.batchSize === c.contextSize)));
+  console.log('chat lunga accorciata =', await page.evaluate(async () => {
+    const msgs = [];
+    for (let i = 0; i < 6; i++) msgs.push({ role: i % 2 ? 'assistant' : 'user', content: 'vecchio '.repeat(350) });
+    msgs.push({ role: 'user', content: 'ULTIMA DOMANDA' });
+    await window.MiaOffline.chat({ model: 'qwen3-0.6b-q4_k_m', systemPrompt: '', temperature: 0.7 }, msgs, () => {});
+    const p = window.__calls.generate.at(-1).prompt;
+    return p.length < (2048 - 384) * 2 + 400 && p.includes('ULTIMA DOMANDA') && p.startsWith('<|im_start|>system');
+  }));
   console.log('ERRORS', JSON.stringify(errs));
   await b.close(); web.close();
 })().catch(e=>{ console.log('FAIL', e.message); process.exit(1); });
