@@ -27,6 +27,44 @@ if root_gradle.exists():
                       "classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.1.21'\n        classpath 'com.android.tools.build:gradle:", 1)
     root_gradle.write_text(g)
 
+# Firma debug esplicita: senza signingConfig Gradle usa
+# ~/.android/debug.keystore e la continuità dipende dalla copia nel
+# workflow e dalla HOME del runner. Punta invece al keystore fisso del
+# repo (stessa chiave di sempre, credenziali debug standard già nel
+# README) e stampa l'impronta pubblica del certificato nei log CI, così
+# ogni build dichiara con quale firma esce. Workflow intatto.
+app_gradle = Path("android/app/build.gradle")
+keystore = Path("resources/signing/miaai-debug.keystore")
+if app_gradle.exists() and keystore.exists():
+    ag = app_gradle.read_text()
+    if "miaDebug" not in ag:
+        signing = """    signingConfigs {
+        miaDebug {
+            storeFile file('../../resources/signing/miaai-debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.miaDebug
+        }
+"""
+        ag = ag.replace("    buildTypes {\n", signing, 1)
+        app_gradle.write_text(ag)
+    import subprocess
+    try:
+        out = subprocess.run(
+            ["keytool", "-list", "-v", "-keystore", str(keystore),
+             "-storepass", "android", "-alias", "androiddebugkey"],
+            capture_output=True, text=True, timeout=30)
+        for line in out.stdout.splitlines():
+            if "SHA256:" in line:
+                print("Firma APK (certificato SHA-256):", line.split("SHA256:")[1].strip())
+    except Exception:
+        pass
+
 p = Path("android/app/src/main/AndroidManifest.xml")
 text = p.read_text()
 

@@ -60,7 +60,7 @@ Dati nel dispositivo: `localStorage` → `miaai_v1_settings`, `miaai_v1_conversa
 - **Test:** `cd tests && npm install && npx playwright install chromium && npm test` (circa 1 minuto, servizi simulati).
   Ogni funzione nuova ha il suo test in `tests/e2e/` e le righe attese in `tests/expectations.js`.
 - **CI dei test:** `.github/workflows/tests.yml` esegue `tests/` a ogni PR e a ogni push su `main` (non per le sole modifiche `.md`). Da verificare la prima esecuzione sul commit di testa prima di unire.
-- **APK:** `.github/workflows/build-apk.yml` parte a ogni push (anche sui branch). Artifact `mia-ai-debug-apk`, firma fissa (le chat restano installando sopra).
+- **APK:** `.github/workflows/build-apk.yml` parte a ogni push (anche sui branch). Artifact `mia-ai-debug-apk`, firma fissa (le chat restano installando sopra): `patch-android-manifest.py` dichiara `signingConfig miaDebug` esplicita sul keystore del repo e stampa nei log CI l'impronta SHA-256 del certificato (C6:24:…:F4:8C); se un APK va in conflitto, confrontare quell'impronta e la versione installata prima di parlare di firma diversa.
   Il repository è pubblico: la chiave di firma è visibile, va bene per un'app personale, non per il Play Store.
 - **Pagina web:** `.github/workflows/pages.yml` pubblica `www/` su `https://micmax1000-afk.github.io/mia-ai-app/` a ogni unione su `main`.
   Richiede, una volta, *Settings → Pages → Source: GitHub Actions*: **ora è attivo** e la pubblicazione riesce (verificato su GitHub Actions). L'apertura della pagina da un PC non è ancora stata verificata dal proprietario (dall'ambiente di sviluppo `github.io` non è raggiungibile).
