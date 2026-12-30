@@ -5,6 +5,7 @@ App di chat AI personale per Android (Capacitor), senza bundler: HTML + CSS + Ja
 ## Funzioni
 
 - Chat con risposte in streaming, pulsante ■ per fermare
+- **Modello offline Qwen3** (solo app Android): dal selettore modello in alto puoi scaricare Qwen3 1.7B Q4_K_M (1,28 GB, consigliato con almeno 6 GB di RAM) o Qwen3 0.6B Q4_K_M (397 MB, più leggero). Il download parte solo se tocchi Scarica (meglio in Wi-Fi), viene verificato con SHA-256 e il modello resta nello storage dell'app: non è nell'APK, non entra nel backup cifrato né nella sincronizzazione, e puoi eliminarlo per liberare spazio. Offline funzionano chat e Robottino Normale senza internet; strumenti GitHub/web/MCP restano spenti e gli allegati binari non sono supportati (solo testo). Nella versione web il modello offline non è disponibile. Motore: plugin Dust (Apache-2.0) con llama.cpp; modelli Qwen3 con licenza Apache 2.0
 - Più conversazioni salvate sul dispositivo (menu ☰, con ricerca in titolo e messaggi: anteprima del messaggio trovato con la parola evidenziata, tocco per aprire; 📌 fissa una chat in alto, 🗄 la archivia in una sezione separata senza cancellarla), modifica messaggio, rigenera, copia
 - Markdown nelle risposte (codice con pulsante «Copia»)
 - Istruzioni di sistema (personalità) e creatività regolabili

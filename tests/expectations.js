@@ -603,5 +603,19 @@ module.exports = {
     /ultimo checkpoint passo e fase = Scrivi «B\.md» in mario\/app \/ esecuzione/,
     /ripresa dichiara il checkpoint = Riprendo dal checkpoint: Scrivi «B\.md» in mario\/app \(file toccati: A\.md, B\.md\)…/,
     /checkpoint nel prompt di ripresa = true/, /^ERRORS \[\]/m
-  ]
+  ],
+  '69-grafica-qwen-offline.js': [
+    /home grafica = Ciao, cosa facciamo oggi\? \| suggerimenti = 4 \| modello in alto = gemini-3\.6-flash/,
+    /strumenti aperti = true \| preset = 4/,
+    /preset lettura salvato = lettura/,
+    /offline nel selettore = true \| pulsante dimensione = Scarica Qwen3 1\.7B · 1,28 GB/,
+    /checksum errato dichiarato = true \| modello non pronto = true/,
+    /download ok pronto = true \| usa visibile = true/,
+    /offline selezionato = Qwen3 1\.7B \/ Sul telefono · senza internet/,
+    /chat offline streaming = true \| contesto = 2048 \| no_think = true/,
+    /strumenti spenti offline = true \| badge = 0/,
+    /modello eliminato = true/,
+    /overflow = false/,
+    /^ERRORS \[\]/m
+  ],
 };

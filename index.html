@@ -7,29 +7,38 @@
 <meta name="color-scheme" content="dark light">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-<title>Mia</title>
+<title>Mia AI</title>
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/app-fix.css">
 </head>
 <body>
 <div id="app">
   <header class="topbar">
-    <button type="button" class="icon-btn" id="menuBtn" aria-label="Conversazioni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-    <span class="top-title" id="chatTitle"></span>
+    <button type="button" class="icon-btn" id="menuBtn" aria-label="Apri menu e conversazioni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <div class="brand-mark" aria-hidden="true">M</div>
+    <div class="top-center">
+      <span class="brand-line">Mia AI</span>
+      <span class="top-title" id="chatTitle">Nuova chat</span>
+    </div>
     <span id="netDot" class="net-dot" title="Connessione"></span>
-    <button type="button" class="robottino-open" id="robottinoBtn" aria-label="Apri la modalità Robottino">🤖 Robottino</button>
+    <button type="button" class="robottino-open" id="robottinoBtn" aria-label="Apri Robottino, modalità Normale e Gioco"><img src="assets/robottino/bocca-chiusa.svg" alt="" aria-hidden="true"><span>Robottino</span></button>
     <button type="button" class="icon-btn" id="newChatBtn" aria-label="Nuova chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
   </header>
+  <div class="model-row">
+    <button type="button" class="model-chip" id="modelBtn" aria-label="Cambia modello"><span class="model-dot" aria-hidden="true"></span><span class="model-text"><b id="modelHint">Scegli il modello</b><small id="modelSub">Tocca per scegliere</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <button type="button" class="tools-chip" id="toolsBtn" aria-label="Apri strumenti agente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Strumenti</span><b id="toolsBadge">3</b></button>
+  </div>
 
   <main id="messages" aria-live="polite">
     <div class="empty" id="emptyState">
-      <h1>Mia</h1>
-      <p>Come posso aiutarti?</p>
+      <div class="empty-head"><div class="empty-mark" aria-hidden="true">M</div><h1>Ciao, cosa facciamo oggi?</h1></div>
+      <p>Chat, idee e lavoro sui tuoi progetti, con le tue chiavi. Il resto sta nei menu.</p>
       <p class="hint" id="setupHint" hidden>Prima apri <button type="button" class="link" data-open-settings>Impostazioni</button> e scegli il provider AI.</p>
-      <div class="suggestions">
-        <button type="button" class="chip" data-prompt="Spiegami in modo semplice come funziona l'intelligenza artificiale">Come funziona l'intelligenza artificiale?</button>
-        <button type="button" class="chip" data-prompt="Aiutami a scrivere una email cortese per chiedere un appuntamento">Scrivi una email</button>
-        <button type="button" class="chip" data-prompt="Dammi 5 idee per una cena veloce con quello che ho in frigo: uova, zucchine, formaggio">Idee per una cena veloce</button>
+      <div class="suggestions suggestion-grid">
+        <button type="button" class="chip" data-prompt="Aiutami a scrivere una email cortese per chiedere un appuntamento"><b>Scrivi una email</b><small>Chiara e gentile, pronta da inviare</small></button>
+        <button type="button" class="chip" data-prompt="Dammi 5 idee per una cena veloce con quello che ho in frigo: uova, zucchine, formaggio"><b>Idee per una cena veloce</b><small>Con ciò che hai in frigo</small></button>
+        <button type="button" class="chip" data-prompt="Leggi il repository selezionato e dimmi cosa fa, come è organizzato e i punti deboli principali"><b>Leggi un repository</b><small>GitHub, sola lettura</small></button>
+        <button type="button" class="chip" data-prompt="Prepara un piano chiaro, a passi numerati, per questo obiettivo: "><b>Prepara un piano</b><small>Passi piccoli, in ordine</small></button>
       </div>
       <p class="hint">Ricette di lavoro (piano, criteri e verifiche già pronti)</p>
       <div class="suggestions" id="recipeChips"></div>
@@ -49,7 +58,6 @@
       <div class="composer-tools">
         <button type="button" class="attach-btn" id="attachBtn" aria-label="Allega file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
         <button type="button" class="attach-btn" id="cameraBtn" aria-label="Fotocamera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2h6l2 2h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></svg></button>
-        <button type="button" class="model-chip" id="modelBtn" aria-label="Cambia modello"><span id="modelHint">Scegli il modello</span></button>
         <span class="tool-gap"></span>
         <button type="button" class="mic-btn" id="voiceBtn" aria-label="Conversazione vocale" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg></button>
         <button type="button" class="mic-btn" id="micBtn" aria-label="Microfono" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a2.5 2.5 0 0 1 2.5 2.5V12a2.5 2.5 0 0 1-5 0V6.5A2.5 2.5 0 0 1 12 4zM7 11v1a5 5 0 0 0 10 0v-1M12 17v3"/></svg></button>
@@ -65,14 +73,23 @@
 <div class="scrim" id="scrim" hidden></div>
 <aside class="drawer" id="drawer" aria-hidden="true">
   <div class="drawer-head">
-    <strong class="brand">Mia</strong>
+    <strong class="brand">Mia AI</strong>
   </div>
   <div style="padding:0 12px 8px">
     <button type="button" class="btn ghost full" id="drawerNew"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Nuova chat</button>
   </div>
   <div style="padding:0 12px 8px"><input type="search" id="convSearch" placeholder="Cerca nelle chat…" aria-label="Cerca nelle chat" autocomplete="off"></div>
+  <nav class="drawer-nav" aria-label="Sezioni di Mia">
+    <button type="button" data-open-section="sec-istr">Personaggi</button>
+    <button type="button" data-open-recipes>Ricette</button>
+    <button type="button" data-open-section="sec-istr">Documenti</button>
+    <button type="button" id="drawerTools">Strumenti</button>
+    <button type="button" data-open-section="sec-model">Modelli e chiavi</button>
+    <button type="button" data-open-section="sec-sync">Backup e dati</button>
+  </nav>
   <ul class="conv-list" id="convList"></ul>
   <div class="drawer-foot">
+    <button type="button" class="btn ghost full" id="themeToggle">Passa al tema chiaro</button>
     <button type="button" class="btn ghost full" data-open-settings>Impostazioni</button>
   </div>
 </aside>
@@ -460,9 +477,36 @@
       <button type="button" class="icon-btn" id="closePicker" aria-label="Chiudi">✕</button>
     </div>
     <div class="sheet-body">
+      <h3 class="picker-heading">Modelli cloud · tue chiavi</h3>
       <ul class="conv-list pick-list" id="pickerList"></ul>
+      <section class="offline-box" id="offlineBox" aria-labelledby="offlineTitle">
+        <h3 class="picker-heading" id="offlineTitle">Modello offline · sul telefono</h3>
+        <div id="offlineModels"></div>
+        <p class="hint" id="offlineNote">Qwen3 gira sul telefono senza internet e senza chiave. Il download parte solo se tocchi Scarica; il modello non sta nel backup cifrato né nella sincronizzazione.</p>
+      </section>
       <button type="button" class="btn ghost full" data-open-settings>Aggiungi un modello</button>
       <p class="hint">Ogni modello che usi viene aggiunto qui.</p>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="toolsSheet" hidden role="dialog" aria-modal="true" aria-labelledby="toolsTitle">
+  <div class="sheet-card">
+    <div class="sheet-head"><strong id="toolsTitle">Strumenti agente</strong><button type="button" class="icon-btn" id="closeTools" aria-label="Chiudi">✕</button></div>
+    <div class="sheet-body">
+      <p class="hint" id="toolsStatus"></p>
+      <div class="tool-presets" role="radiogroup" aria-label="Preset strumenti">
+        <button type="button" data-tool-preset="tutti"><b>Tutti</b><small>GitHub, web, file, codice e connettori MCP</small></button>
+        <button type="button" data-tool-preset="lettura"><b>Solo lettura</b><small>Nessuna modifica: il più sicuro</small></button>
+        <button type="button" data-tool-preset="github"><b>GitHub</b><small>Repository, file, issue e pull request</small></button>
+        <button type="button" data-tool-preset="file"><b>File e codice</b><small>Crea file, esegui JS/Python, cerca sul web</small></button>
+      </div>
+      <div class="tool-links">
+        <button type="button" class="btn ghost full" data-open-section="sec-gh">Repository e token GitHub</button>
+        <button type="button" class="btn ghost full" data-open-section="sec-agent">Memoria, ruoli e connettori MCP</button>
+        <button type="button" class="btn ghost full" data-open-section="sec-istr">Documenti interrogabili</button>
+      </div>
+      <p class="hint">Con un modello offline gli strumenti GitHub, web e MCP restano spenti: Qwen3 sul telefono fa solo chat. Le conferme per le modifiche restano sempre attive con i modelli cloud.</p>
     </div>
   </div>
 </div>
@@ -656,6 +700,7 @@
 <script src="js/app-attachments.js"></script>
 <script src="js/app-device.js"></script>
 <script src="js/app-robottino.js"></script>
+<script src="js/app-offline.js"></script>
 <script src="js/app-stats.js"></script>
 <script src="js/app.js"></script>
 <script src="js/app-fix.js"></script>

@@ -119,7 +119,7 @@
 
   function bindFallbacks() {
     const sel = $('#fbProvider');
-    Object.entries(P.PRESETS).forEach(([id, p]) => {
+    Object.entries(P.PRESETS).filter(([id]) => id !== 'offline').forEach(([id, p]) => {
       const o = document.createElement('option');
       o.value = id;
       o.textContent = p.label;
@@ -194,6 +194,7 @@
       }
       ul.appendChild(li);
     });
+    if (window.MiaOffline) { window.MiaOffline.refresh().then(() => window.MiaOffline.render()); window.MiaOffline.render(); }
     $('#picker').hidden = false;
   }
 

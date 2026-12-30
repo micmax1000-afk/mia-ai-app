@@ -1,6 +1,30 @@
 """Aggiunge i filtri per ricevere testo, file di testo, PDF e immagini da altre app."""
 from pathlib import Path
 
+# I plugin Dust (Qwen3 offline) richiedono compileSdk 36 e minSdk 28:
+# allinea le variabili generate da Capacitor senza toccare il workflow.
+import re
+variables = Path("android/variables.gradle")
+if variables.exists():
+    v = variables.read_text()
+    v = re.sub(r"minSdkVersion = \d+", "minSdkVersion = 28", v)
+    v = re.sub(r"compileSdkVersion = \d+", "compileSdkVersion = 36", v)
+    v = re.sub(r"targetSdkVersion = \d+", "targetSdkVersion = 36", v)
+    variables.write_text(v)
+
+# I moduli Dust sono Kotlin: il progetto generato da Capacitor non dichiara
+# il plugin Kotlin nel classpath, aggiungilo (versione allineata a Capacitor).
+root_gradle = Path("android/build.gradle")
+if root_gradle.exists():
+    g = root_gradle.read_text()
+    # AGP 8.7 non compila contro compileSdk 36: serve almeno 8.9.1
+    # (Gradle 8.11.1 generato da Capacitor 7 lo supporta).
+    g = re.sub(r"com\.android\.tools\.build:gradle:[0-9.]+", "com.android.tools.build:gradle:8.9.3", g)
+    if "kotlin-gradle-plugin" not in g:
+        g = g.replace("classpath 'com.android.tools.build:gradle:",
+                      "classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.25'\n        classpath 'com.android.tools.build:gradle:", 1)
+    root_gradle.write_text(g)
+
 p = Path("android/app/src/main/AndroidManifest.xml")
 text = p.read_text()
 if "android.intent.action.SEND" in text:

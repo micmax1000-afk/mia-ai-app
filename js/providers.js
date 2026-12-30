@@ -82,6 +82,15 @@
       keyUrl: 'https://huggingface.co/settings/tokens',
       hint: 'Token da huggingface.co/settings/tokens (inizia con «hf_»): se è «fine-grained» deve avere il permesso «Make calls to Inference Providers». Poi premi «Carica modelli» e scegli un modello dall\'elenco: il nome va scritto esatto (per esempio «Qwen/Qwen2.5-72B-Instruct»). I crediti gratuiti mensili sono limitati e alcuni provider sono a pagamento.'
     },
+    offline: {
+      label: 'Qwen3 offline (sul telefono)',
+      short: 'Offline',
+      type: 'offline',
+      baseUrl: '',
+      model: 'qwen3-1.7b-q4_k_m',
+      needsKey: false,
+      hint: 'Gira sul telefono senza internet e senza chiave. Si scarica dal selettore modello in alto; strumenti GitHub/web/MCP spenti.'
+    },
     custom: {
       label: 'Personalizzato (compatibile OpenAI)',
       short: 'Custom',
@@ -563,6 +572,12 @@
     controller = new AbortController();
     const signal = controller.signal;
     try {
+      if (preset.type === 'offline') {
+        if (!global.MiaOffline) throw new Error('Modello offline non disponibile in questa build.');
+        const outOff = await raceAbort(global.MiaOffline.chat(cfg, messages, (full) => (onText || function () {})(cleanText(full))), signal);
+        const textOff = cleanText(outOff.text);
+        return opts && opts.full ? { text: textOff, toolCalls: [], usage: null, truncated: false } : textOff;
+      }
       const fn = preset.type === 'gemini' ? streamGemini : streamOpenAI;
       const cb = onText || function () {};
       const out = await raceAbort(fn(cfg, messages, (full) => cb(cleanText(full)), signal, opts && opts.tools), signal);
@@ -577,12 +592,14 @@
 
   async function listModels(cfg) {
     const preset = PRESETS[cfg.provider] || PRESETS.custom;
+    if (preset.type === 'offline') return (global.MiaOffline ? global.MiaOffline.MODELS : []).map((m) => ({ id: m.id, free: true }));
     const list = preset.type === 'gemini' ? await listGeminiModels(cfg) : await listOpenAIModels(cfg);
     // gratuiti in cima, poi in ordine alfabetico
     return list.sort((a, b) => (b.free === true) - (a.free === true) || a.id.localeCompare(b.id));
   }
 
   function abort() {
+    if (global.MiaOffline && global.MiaOffline.stop) global.MiaOffline.stop();
     if (controller) {
       try {
         controller.abort();

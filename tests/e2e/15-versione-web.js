@@ -25,7 +25,7 @@ const hits=[]; const srv = http.createServer((q,r)=>{ let p=q.url.split('?')[0];
   console.log('4) rete assente: l\'app si riapre =', await page.locator('#input').isVisible(), '| chat salvata ancora visibile =', await page.locator('.bubble:has-text("Ciao dal web")').count()>0);
   await ctx.setOffline(false);
   // aggiornamento: con la rete si vede subito la versione nuova
-  fs.writeFileSync(path.join(WWW,'index.html'), fs.readFileSync(path.join(WWW,'index.html'),'utf8').replace('<title>Mia</title>','<title>Mia v2</title>'));
+  fs.writeFileSync(path.join(WWW,'index.html'), fs.readFileSync(path.join(WWW,'index.html'),'utf8').replace('<title>Mia AI</title>','<title>Mia v2</title>'));
   await page.reload(); await page.waitForSelector('#input');
   console.log('5) aggiornamento online: titolo =', await page.title());
   // manifest

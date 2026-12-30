@@ -923,7 +923,7 @@
     renderMessages();
     let bubble = addStreamBubble();
 
-    const agent = !!settings.agentEnabled;
+    const agent = !!settings.agentEnabled && cfg.provider !== 'offline';
     let tools = null;
     const ctl = api.setToolCtl(new AbortController());
     const tRun = Date.now();
@@ -931,7 +931,7 @@
 
     // Modelli da provare: quello scelto, poi (se attivo) gli altri dell'elenco ▾ già configurati
     const attempts = [cfg];
-    if (settings.autoFallback !== false) {
+    if (settings.autoFallback !== false && cfg.provider !== 'offline') {
       settings.fallbacks
         .filter(
           (f) =>
