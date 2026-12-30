@@ -121,7 +121,7 @@
     let cut = t.length;
     for (const tok of SPECIAL_TOKENS) { const i = t.indexOf(tok); if (i >= 0 && i < cut) cut = i; }
     t = t.slice(0, cut);
-    t = t.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/<\/?think>/gi, '');
+    t = t.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/<think>[\s\S]*$/i, '').replace(/<\/?think>/gi, '');
     return t.trim();
   }
   function detectLoop(text) {
@@ -280,29 +280,22 @@
           loadedId = o.id;
         }
         const messages = [{ role: 'system', content: o.system }].concat(o.messages || []);
-        const prompt = buildPrompt(m, messages);
-        return await new Promise(async (resolve, reject) => {
-          let done = false; const handles = []; let raw = '';
-          const finish = async (fn, v) => { if (done) return; done = true; for (const h of handles) { try { await h.remove(); } catch (_) {} } fn(v); };
-          try {
-            handles.push(await LLM.addListener('inferenceToken', (e) => {
-              if (e.modelId !== o.id || done) return;
-              raw += String(e.token || '');
-              const clean = cleanOutput(raw);
-              if (detectLoop(clean)) {
-                try { LLM.cancelGeneration({ modelId: o.id }).catch(() => {}); } catch (_) {}
-                finish(resolve, { text: clean, loop: true });
-              }
-            }));
-            handles.push(await LLM.addListener('inferenceComplete', (e) => { if (e.modelId === o.id) finish(resolve, { text: cleanOutput(e.text || raw), loop: detectLoop(cleanOutput(e.text || raw)) }); }));
-            handles.push(await LLM.addListener('inferenceFailed', (e) => { if (e.modelId === o.id) finish(reject, new Error(e.error || 'inference failed')); }));
-            await LLM.streamGenerate({
-              modelId: o.id, prompt, maxTokens: 384,
-              stopSequences: stopSequencesFor(m),
-              sampler: samplerFor(o.temperature)
-            });
-          } catch (e) { finish(reject, e); }
-        });
+        // NIENTE streaming Dust: crash nativo reale Redmi 2026-12-30
+        // (JNI Modified UTF-8 invalido, abort ART) quando i pezzi token
+        // con byte UTF-8 spezzati/token speciali passano a NewStringUTF.
+        // Testo completo in una volta: i byte si ricompongono nel nativo.
+        // Modelli catalogo: generateChat usa il template vero del GGUF
+        // (token speciali veri, non testo) ed enableThinking:false per
+        // Qwen3 (niente thinking inglese). Personalizzati: generate con
+        // prompt del formato scelto. Niente stopSequences con token
+        // speciali: la fine turno la gestisce EOS nativo, il filtro JS
+        // resta come rete di sicurezza.
+        const sampler = samplerFor(o.temperature);
+        const result = m.custom
+          ? await LLM.generate({ modelId: o.id, prompt: buildPrompt(m, messages), maxTokens: 384, sampler })
+          : await LLM.generateChat({ modelId: o.id, messages, maxTokens: 384, sampler, enableThinking: false });
+        const text = cleanOutput(result && result.text);
+        return { text, loop: detectLoop(text) };
       },
       stop() { if (loadedId) LLM.cancelGeneration({ modelId: loadedId }).catch(() => {}); }
     };
@@ -688,12 +681,12 @@
     // Modello grande sul Redmi: caricamento lungo senza segnali sembra
     // morto. Indicatore con secondi finché non arriva il primo token,
     // timeout chiaro invece di attesa infinita silenziosa.
-    const firstTokenMs = Number(global.__miaOfflineFirstTokenMs) || 180000;
+    const firstTokenMs = Number(global.__miaOfflineFirstTokenMs) || 300000;
     const startedAt = Date.now();
     let firstToken = false;
     let tick = null;
     if (onText) {
-      const show = () => { if (!firstToken) onText('Carico ' + m.name + ' sul telefono… ' + Math.round((Date.now() - startedAt) / 1000) + ' s (la prima risposta può richiedere un minuto)'); };
+      const show = () => { if (!firstToken) onText('Carico ' + m.name + ' sul telefono e genero la risposta… ' + Math.round((Date.now() - startedAt) / 1000) + ' s (può richiedere un minuto, la risposta arriva intera)'); };
       show();
       tick = setInterval(show, 1000);
     }

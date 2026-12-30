@@ -75,7 +75,7 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
   await page.fill('#input','Ciao, funziono senza internet?');
   await page.click('#sendBtn');
   await page.waitForSelector('.msg.assistant .bubble:has-text("Ciao offline")', {timeout:8000});
-  console.log('chat offline streaming = true | contesto =', await page.evaluate(()=>window.__offlineState.chats[0].context),
+  console.log('chat offline risposta intera = true | contesto =', await page.evaluate(()=>window.__offlineState.chats[0].context),
     '| no_think =', await page.evaluate(()=>window.__offlineState.chats[0].system.includes('/no_think')));
 
   console.log('prompt anti-loop =', await page.evaluate(()=>{

@@ -613,7 +613,7 @@ module.exports = {
     /checksum errato dichiarato = true \| modello non pronto = true \| permesso notifiche chiesto = true/,
     /download ok pronto = true \| usa visibile = true/,
     /offline selezionato = Qwen3 1\.7B \/ Sul telefono · senza internet/,
-    /chat offline streaming = true \| contesto = 1536 \| no_think = true/,
+    /chat offline risposta intera = true \| contesto = 1536 \| no_think = true/,
     /prompt anti-loop = true,true,true,true,true,true,true,true,true,true,true/,
     /caricamento grande = true,true,true/,
     /strumenti spenti offline = true \| badge = 0/,
