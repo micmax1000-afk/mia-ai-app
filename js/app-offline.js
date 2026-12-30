@@ -291,7 +291,9 @@
         // speciali: la fine turno la gestisce EOS nativo, il filtro JS
         // resta come rete di sicurezza.
         const sampler = samplerFor(o.temperature);
-        const result = m.custom
+        // Gemma 3: il suo template usa «is string», che il motore non sa
+        // leggere («Expected 'defined' after 'is'»): prompt costruito qui.
+        const result = (m.custom || m.template === 'gemma')
           ? await LLM.generate({ modelId: o.id, prompt: buildPrompt(m, messages), maxTokens: 384, sampler })
           : await LLM.generateChat({ modelId: o.id, messages, maxTokens: 384, sampler, enableThinking: false });
         const text = cleanOutput(result && result.text);

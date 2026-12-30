@@ -633,4 +633,11 @@ module.exports = {
     /overflow = false/,
     /^ERRORS \[\]/m
   ],
+  '70-gemma-template.js': [
+    /gemma risponde = Rosa di sera\.$/m,
+    /gemma prompt proprio = true/,
+    /qwen risponde = Ciao/,
+    /qwen usa ancora il template del modello = true/,
+    /^ERRORS \[\]/m
+  ],
 };
