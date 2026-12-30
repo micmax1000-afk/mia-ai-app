@@ -29,15 +29,19 @@ allprojects { project ->
         exclude group: 'io.t6x.dust', module: 'dust-llm-kotlin'
     }
     project.afterEvaluate {
-        if (project.plugins.hasPlugin('com.android.application') ||
-            project.plugins.hasPlugin('com.android.library')) {
+        // Un .aar locale non è ammesso come dipendenza «api/implementation» di
+        // una libreria (errore «Direct local .aar file dependencies»). Quindi:
+        // solo il plugin LLM lo usa per compilare (compileOnly), e solo l'app
+        // lo mette dentro l'APK (implementation).
+        def isApp = project.plugins.hasPlugin('com.android.application')
+        def isLlmPlugin = project.name == 'dust-llm-capacitor'
+        if (isApp || isLlmPlugin) {
             project.dependencies {
-                // File patchato + dipendenze che il suo POM Maven dichiarava
-                // (dust-core-kotlin, coroutines): con un file locale il POM
-                // non viene letto, vanno dichiarate qui.
-                api project.files(aarFile)
-                api 'io.t6x.dust:dust-core-kotlin:0.1.1'
-                api 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'
+                add(isApp ? 'implementation' : 'compileOnly', project.files(aarFile))
+                // Dipendenze che il POM Maven dichiarava: con un file locale
+                // il POM non viene letto, vanno dichiarate qui.
+                add('implementation', 'io.t6x.dust:dust-core-kotlin:0.1.1')
+                add('implementation', 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0')
             }
             println "MIA_DUST_AAR_PATCHATO_USATO progetto=${project.path} file=${aarFile.name}"
         }
