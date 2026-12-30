@@ -648,14 +648,15 @@
       if (api) api.toast('Modello eliminato: spazio liberato');
     }
   }
+  function offlineError(message) { const e = new Error(message); e.offlineError = true; return e; }
   async function chat(cfg, messages, onText) {
     const pl = plugin();
     const m = byId(cfg.model);
-    if (!pl || !m) throw new Error('Modello offline non disponibile in questa build. Scegli un modello cloud oppure installa l’APK con Qwen3.');
-    if (!isReady(m.id)) throw new Error(m.name + ' non è scaricato. Apri il selettore modello e tocca «Scarica ' + m.name + '» nel gestore modelli offline.');
+    if (!pl || !m) throw offlineError('Modello offline non disponibile in questa build. Scegli un modello cloud oppure installa l’APK con Qwen3.');
+    if (!isReady(m.id)) throw offlineError(m.name + ' non è scaricato. Apri il selettore modello e tocca «Scarica ' + m.name + '» nel gestore modelli offline.');
     const hasAtt = messages.some((x) => (x.attachments || []).some((a) => a.data && !a.dropped));
     if (hasAtt) {
-      const e = new Error('Qwen3 offline legge solo testo: togli gli allegati oppure scegli un modello cloud per foto e PDF.');
+      const e = offlineError('Qwen3 offline legge solo testo: togli gli allegati oppure scegli un modello cloud per foto e PDF.');
       e.attachmentError = true;
       throw e;
     }
@@ -663,7 +664,7 @@
       .filter((x) => x.role === 'user' || x.role === 'assistant')
       // Mai reinviare risposte interrotte/in loop o con token speciali:
       // il modello piccolo le imita e ripete.
-      .filter((x) => !/<\|im_(start|end)\|>|<end_of_turn>|Sei Mia, un assistente utile e cordiale/.test(String(x.content || '')) || x.role === 'user')
+      .filter((x) => x.role === 'user' || !/<\|im_(start|end)\|>|<end_of_turn>|Sei Mia, un assistente utile e cordiale|^Carico .+ sul telefono e genero la risposta/.test(String(x.content || '')))
       .slice(-8)
       .map((x) => ({ role: x.role, content: cleanOutput(String(x.content || '')).slice(0, 3000) }))
       .filter((x) => x.content);
@@ -688,7 +689,7 @@
     if (onText) {
       const show = () => { if (!firstToken) onText('Carico ' + m.name + ' sul telefono e genero la risposta… ' + Math.round((Date.now() - startedAt) / 1000) + ' s (può richiedere un minuto, la risposta arriva intera)'); };
       show();
-      tick = setInterval(show, 1000);
+      tick = setInterval(show, 500);
     }
     try {
       if (pl.addListener) {
@@ -711,22 +712,22 @@
       if (loopSeen || (out && out.loop)) {
         const usable = cleanOutput((out && out.text) || full);
         if (!usable || /Sei Mia/.test(usable.slice(0, 40))) {
-          throw new Error('Il modello piccolo si è bloccato a ripetere la stessa frase. Riprova con una domanda breve, oppure usa un modello più grande dal gestore modelli.');
+          throw offlineError('Il modello piccolo si è bloccato a ripetere la stessa frase. Riprova con una domanda breve, oppure usa un modello più grande dal gestore modelli.');
         }
         if (onText) onText(usable);
         return { text: usable, toolCalls: [], usage: null, truncated: false };
       }
       const text = cleanOutput((out && out.text) || full);
-      if (!text) throw new Error('Qwen3 non ha prodotto testo. Riprova con una domanda più breve o usa il modello 0.6B.');
+      if (!text) throw offlineError('Qwen3 non ha prodotto testo. Riprova con una domanda più breve o usa il modello 0.6B.');
       if (onText) onText(text);
       return { text, toolCalls: [], usage: null, truncated: false };
     } catch (e) {
       const msg = String((e && e.message) || e || '');
-      if (/memory|ram|oom|alloc/i.test(msg)) throw new Error('Memoria insufficiente per ' + m.name + ' su questo telefono. Chiudi altre app, oppure usa Qwen3 0.6B, Gemma 3 1B o un modello cloud. (Dettaglio: ' + msg.slice(0, 120) + ')');
-      if (/not found|no such|path/i.test(msg)) throw new Error('Non trovo il file di ' + m.name + ' sul telefono: apri il selettore modello, elimina il modello e riscaricalo. (Dettaglio: ' + msg.slice(0, 120) + ')');
-      if (/architecture|unsupported|format/i.test(msg)) throw new Error(m.name + ' non è supportato dal motore offline di questa build: prova un altro modello dal selettore. (Dettaglio: ' + msg.slice(0, 120) + ')');
-      if (/timeout caricamento/.test(msg)) throw new Error(msg.replace('timeout caricamento: ', ''));
-      throw new Error(m.name + ' offline non ha risposto: riprova, oppure scegli un altro modello offline o cloud. (Dettaglio tecnico: ' + msg.slice(0, 160) + ')');
+      if (/memory|ram|oom|alloc/i.test(msg)) throw offlineError('Memoria insufficiente per ' + m.name + ' su questo telefono. Chiudi altre app, oppure usa Qwen3 0.6B, Gemma 3 1B o un modello cloud. (Dettaglio: ' + msg.slice(0, 120) + ')');
+      if (/not found|no such|path/i.test(msg)) throw offlineError('Non trovo il file di ' + m.name + ' sul telefono: apri il selettore modello, elimina il modello e riscaricalo. (Dettaglio: ' + msg.slice(0, 120) + ')');
+      if (/architecture|unsupported|format/i.test(msg)) throw offlineError(m.name + ' non è supportato dal motore offline di questa build: prova un altro modello dal selettore. (Dettaglio: ' + msg.slice(0, 120) + ')');
+      if (/timeout caricamento/.test(msg)) throw offlineError(msg.replace('timeout caricamento: ', ''));
+      throw offlineError(m.name + ' offline non ha risposto: riprova, oppure scegli un altro modello offline o cloud. (Dettaglio tecnico: ' + msg.slice(0, 160) + ')');
     } finally {
       if (tick) clearInterval(tick);
       if (handle && handle.remove) try { await handle.remove(); } catch (_) {}

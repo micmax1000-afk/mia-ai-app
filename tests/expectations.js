@@ -616,6 +616,7 @@ module.exports = {
     /chat offline risposta intera = true \| contesto = 1536 \| no_think = true/,
     /prompt anti-loop = true,true,true,true,true,true,true,true,true,true,true/,
     /caricamento grande = true,true,true/,
+    /errore offline singolo = true,true,true,true,true,true,true/,
     /strumenti spenti offline = true \| badge = 0/,
     /modello eliminato = true/,
     /catalogo modelli = 4 \| gemma nel selettore = true \| qwen2\.5 nel selettore = true/,

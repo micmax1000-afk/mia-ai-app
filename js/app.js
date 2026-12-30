@@ -110,6 +110,8 @@
   let conversations = load(LS_CONVS, []);
   conversations.forEach((c) => {
     if (c && typeof c.repo !== 'string') c.repo = settings.githubRepo || ''; // chat esistenti: restano sul repository di prima
+    // indicatori di caricamento offline salvati per errore come risposte (bug 2026-12-30): via da chat e cronologia
+    if (c && Array.isArray(c.messages)) c.messages = c.messages.filter((m) => !(m && m.role === 'assistant' && /^Carico .+ sul telefono e genero la risposta/.test(String(m.content || ''))));
   });
   let currentId = load(LS_CURRENT, null);
   let busy = false;

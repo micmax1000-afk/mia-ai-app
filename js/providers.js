@@ -113,7 +113,7 @@
   function friendlyError(e, providerLabel) {
     const m = String((e && e.message) || e || '');
     const who = providerLabel || 'Provider';
-    if (e && e.attachmentError) return m;
+    if (e && (e.attachmentError || e.offlineError)) return m; // offline: messaggio già vero e semplice, mai rete/server
     // Hugging Face (Inference Providers): errori tipici e cosa fare
     if (/Hugging ?Face|huggingface/i.test(who + ' ' + m) && !isConnectionError(e)) {
       if (/\b402\b|credits|exceeded|payment required/i.test(m))
@@ -573,7 +573,7 @@
     const signal = controller.signal;
     try {
       if (preset.type === 'offline') {
-        if (!global.MiaOffline) throw new Error('Modello offline non disponibile in questa build.');
+        if (!global.MiaOffline) { const e = new Error('Modello offline non disponibile in questa build.'); e.offlineError = true; throw e; }
         const outOff = await raceAbort(global.MiaOffline.chat(cfg, messages, (full) => (onText || function () {})(cleanText(full))), signal);
         const textOff = cleanText(outOff.text);
         return opts && opts.full ? { text: textOff, toolCalls: [], usage: null, truncated: false } : textOff;
@@ -627,7 +627,7 @@
 
   /** Connessione caduta o rete assente (non è un errore del modello): ha senso riprovare. L'interruzione voluta dall'utente non conta. */
   function isConnectionError(e) {
-    if (e && (e.name === 'AbortError' || e.attachmentError)) return false;
+    if (e && (e.name === 'AbortError' || e.attachmentError || e.offlineError)) return false; // un modello sul telefono non cade per la connessione
     const m = String((e && e.message) || e || '');
     return /connection (abort|reset|closed|refused)|software caused|ECONN(RESET|ABORTED|REFUSED)|socket|timed? ?out|timeout|unexpected end|premature|incomplete|ERR_(NETWORK|CONNECTION|INTERNET|EMPTY)|Failed to fetch|NetworkError|Load failed|network|offline/i.test(m);
   }
@@ -635,7 +635,7 @@
   /** Errori per cui ha senso riprovare subito con un altro modello. */
   function isBusyError(e) {
     const m = String((e && e.message) || e || '');
-    return !(e && e.attachmentError) && /429|quota|rate.?limit|overload|capacity|unavailable|50[234]|no endpoints/i.test(m);
+    return !(e && (e.attachmentError || e.offlineError)) && /429|quota|rate.?limit|overload|capacity|unavailable|50[234]|no endpoints/i.test(m);
   }
 
   global.MiaProviders = { raceAbort, PRESETS, chat, listModels, abort, friendlyError, isBusyError, isConnectionError, cleanText, isSpecialized };

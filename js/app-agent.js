@@ -807,7 +807,7 @@
 
   /** Cronologia da inviare al modello (non inizia mai con risultati di strumenti orfani). */
   function buildHistory(c) {
-    const all = c.messages.filter((m) => !m.error);
+    const all = c.messages.filter((m) => !m.error && !(m.role === 'assistant' && /^Carico .+ sul telefono e genero la risposta/.test(String(m.content || '')))); // indicatore offline: mai nella cronologia
     // le richieste dell'utente non devono uscire dal contesto nei lavori lunghi con molti strumenti: se scrive solo «continua»,
     // la richiesta vera è quella prima (altrimenti il modello non sa cosa deve fare). Si tengono le ultime 3 richieste e
     // l'ultima «vera» richiesta (almeno 40 caratteri).
@@ -980,7 +980,8 @@
             return await P.chat(...args);
           } catch (err) {
             if (ctl.signal.aborted) throw abortError(); // «Stop» premuto: non è un errore di connessione
-            if (retry >= 2 || !P.isConnectionError(err)) throw err;
+            // offline: UN solo tentativo. Niente retry «connessione», niente ripresa, niente ripiego cloud.
+            if ((args[0] && args[0].provider === 'offline') || retry >= 2 || !P.isConnectionError(err)) throw err;
             partial = '';
             toast('Connessione interrotta: riprovo (' + (retry + 1) + '/2)…');
             await P.raceAbort(new Promise((r) => setTimeout(r, 1500 * (retry + 1))), ctl.signal); // la pausa si interrompe subito con «Stop»
@@ -1010,7 +1011,9 @@
               a,
               history,
               (full) => {
-                partial = streamPrefix + full;
+                // indicatore di caricamento offline: solo a schermo, mai salvato come risposta
+                const indicator = /^Carico .+ sul telefono e genero la risposta/.test(String(full || ''));
+                partial = indicator ? '' : streamPrefix + full;
                 if (full && full.trim()) {
                   if (!timing.first) timing.first = Date.now() - timing.t0;
                   timing.chunks++;
@@ -1018,7 +1021,7 @@
                 if (!frame) {
                   frame = requestAnimationFrame(() => {
                     frame = 0;
-                    bubble.innerHTML = partial ? MD.render(partial) : '<span class="typing"><i></i><i></i><i></i></span>';
+                    bubble.innerHTML = indicator ? MD.render(full) : partial ? MD.render(partial) : '<span class="typing"><i></i><i></i><i></i></span>';
                     scrollToBottom(false);
                   });
                 }
@@ -1229,7 +1232,7 @@
         if (triedLog.length > 1) msg = '⚠️ Nessun modello ha risposto.\n\nHo provato: ' + triedLog.map((t) => t.model + ' (' + t.why.replace(/\.$/, '') + ')').join(', ') + '.';
         else if (attempts.length === 1 && P.isBusyError(e))
           msg += ' Suggerimento: aggiungi un secondo modello (es. Gemini) e l\'app passerà da sola a quello quando questo è occupato.';
-        const resumable = P.isConnectionError(e);
+        const resumable = cfg.provider !== 'offline' && P.isConnectionError(e); // offline non si riprende da solo
         c.messages.push({ role: 'assistant', content: msg, error: true, resumable });
         if (resumable) scheduleResume(4000);
       }

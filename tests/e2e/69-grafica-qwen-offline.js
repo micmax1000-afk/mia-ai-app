@@ -100,9 +100,9 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
 
   console.log('caricamento grande =', await page.evaluate(async ()=>{
     const pl=window.__miaOfflinePlugin, orig=pl.chat;
-    window.__miaOfflineFirstTokenMs=400;
+    window.__miaOfflineFirstTokenMs=1800;
     const shown=[];
-    pl.chat=async ()=>{ await new Promise(r=>setTimeout(r,1500)); return {text:'tardi'}; };
+    pl.chat=async ()=>{ await new Promise(r=>setTimeout(r,2500)); return {text:'tardi'}; };
     let err='';
     try { await window.MiaOffline.chat({model:'qwen3-1.7b-q4_k_m',systemPrompt:'',temperature:0.7},[{role:'user',content:'Ciao'}],(t)=>shown.push(t)); }
     catch(e){ err=e.message; }
@@ -111,8 +111,29 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
     try { await window.MiaOffline.chat({model:'qwen3-1.7b-q4_k_m',systemPrompt:'',temperature:0.7},[{role:'user',content:'Ciao'}],()=>{}); }
     catch(e){ err2=e.message; }
     pl.chat=orig; delete window.__miaOfflineFirstTokenMs;
-    return [shown.some(t=>t.includes('Carico Qwen3 1.7B')), err.includes('non ha iniziato a rispondere'), err2.includes('native boom 42')].join(',');
+    return [shown.some(t=>/Carico Qwen3 1\.7B.* [1-9] s/.test(t)), err.includes('non ha iniziato a rispondere'), err2.includes('native boom 42')].join(',');
   }));
+
+  // Errore offline con parole «timeout/network»: UN tentativo, un errore vero, indicatore mai salvato.
+  await page.evaluate(()=>{ window.__offlineState.failCalls=0; window.__offlineState.origChat=window.__miaOfflinePlugin.chat;
+    window.__miaOfflinePlugin.chat=async ()=>{ window.__offlineState.failCalls++; await new Promise(r=>setTimeout(r,1200)); throw new Error('offline native timeout network socket'); }; });
+  await page.fill('#input','Dammi 5 idee per una cena veloce');
+  await page.click('#sendBtn');
+  await page.waitForSelector('.msg.assistant .bubble:has-text("offline non ha risposto")', {timeout:8000});
+  await page.waitForTimeout(5500); // oltre retry (1,5+3 s) e ripresa automatica (4 s): non deve succedere altro
+  console.log('errore offline singolo =', await page.evaluate(()=>{
+    const convs=JSON.parse(localStorage.getItem('miaai_v1_conversations')||'[]');
+    const msgs=convs.flatMap(c=>c.messages||[]);
+    return [window.__offlineState.failCalls===1,
+      msgs.filter(m=>m.error).length===1,
+      !msgs.some(m=>/^Carico .+ sul telefono e genero la risposta/.test(String(m.content||''))),
+      msgs.filter(m=>m.role==='user' && String(m.content).includes('cena veloce')).length===1,
+      !document.body.textContent.includes('Connessione interrotta'),
+      !document.body.textContent.includes('rete mobile debole'),
+      document.body.textContent.includes('Dettaglio tecnico')].join(',');
+  }));
+  await page.screenshot({path:'../../mia-grafica-qwen/errore-offline-singolo.png'});
+  await page.evaluate(()=>{ window.__miaOfflinePlugin.chat=window.__offlineState.origChat; });
   await page.click('#toolsBtn'); await page.waitForTimeout(200);
   console.log('strumenti spenti offline =', await page.evaluate(()=>document.querySelector('#toolsStatus').textContent.includes('spenti')),
     '| badge =', await page.evaluate(()=>document.querySelector('#toolsBadge').textContent));
