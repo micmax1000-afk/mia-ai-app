@@ -60,7 +60,8 @@
     const voiceBtn = $('#voiceBtn');
     if (voiceBtn) voiceBtn.hidden = !canUseMic();
     const ready = isConfigured();
-    $('#modelHint').textContent = ready ? modelLabel(settings.provider, p.model) : 'Scegli il modello';
+    $('#modelHint').textContent = ready ? (settings.provider === 'offline' ? modelLabel(settings.provider, p.model).replace('Offline · ', '') : p.model) : 'Scegli il modello';
+    const sub = $('#modelSub'); if (sub) sub.textContent = settings.provider === 'offline' ? (ready ? 'Sul telefono · senza internet' : 'Scarica Qwen3 per usarlo offline') : ready ? modelLabel(settings.provider, p.model).split(' · ')[0] + ' · chiave attiva' : 'Cloud con le tue chiavi o Qwen3 offline';
     $('#setupHint').hidden = isConfigured();
   }
 

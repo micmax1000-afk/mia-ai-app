@@ -1,0 +1,45 @@
+// Sostituisce in CI l'AAR Maven io.t6x.dust:dust-llm-kotlin con quello
+// patchato costruito da scripts/build-dust-aar.sh (parse_special=true,
+// UTF-8 vero). Uso: ./gradlew --init-script ../scripts/dust-aar.init.gradle
+// con MIA_DUST_AAR_PATCHATO=<percorso AAR>. Senza variabile o file la
+// build FALLISCE: mai ripiegare in silenzio sull'AAR Maven.
+import java.security.MessageDigest
+
+def aarPath = System.getenv('MIA_DUST_AAR_PATCHATO')
+if (!aarPath) {
+    throw new GradleException('MIA_DUST_AAR_PATCHATO non impostata: AAR Dust patchato obbligatorio su questo branch')
+}
+def aarFile = new File(aarPath)
+if (!aarFile.isFile()) {
+    throw new GradleException("AAR Dust patchato non trovato: ${aarPath}")
+}
+def digest = MessageDigest.getInstance('SHA-256')
+aarFile.withInputStream { input ->
+    byte[] buf = new byte[8192]
+    int n
+    while ((n = input.read(buf)) > 0) digest.update(buf, 0, n)
+}
+def aarSha = digest.digest().collect { String.format('%02x', it) }.join('')
+println "MIA_DUST_AAR_PATCHATO_USATO percorso=${aarFile.absolutePath} sha256=${aarSha}"
+
+allprojects { project ->
+    // Fuori il modulo Maven da ogni configurazione: se restasse, Gradle
+    // potrebbe usare quello invece del file patchato.
+    project.configurations.configureEach {
+        exclude group: 'io.t6x.dust', module: 'dust-llm-kotlin'
+    }
+    project.afterEvaluate {
+        if (project.plugins.hasPlugin('com.android.application') ||
+            project.plugins.hasPlugin('com.android.library')) {
+            project.dependencies {
+                // File patchato + dipendenze che il suo POM Maven dichiarava
+                // (dust-core-kotlin, coroutines): con un file locale il POM
+                // non viene letto, vanno dichiarate qui.
+                api project.files(aarFile)
+                api 'io.t6x.dust:dust-core-kotlin:0.1.1'
+                api 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'
+            }
+            println "MIA_DUST_AAR_PATCHATO_USATO progetto=${project.path} file=${aarFile.name}"
+        }
+    }
+}

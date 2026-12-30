@@ -68,6 +68,55 @@
     } catch (_) {}
   }
 
+  /** Aggiornamenti automatici (solo app Android, plugin MiaUpdater): voce in
+   * Sincronizzazione e dati, sotto la versione. Non tocca chat, chiavi o
+   * backup; nella versione web resta disattivata con la spiegazione. */
+  async function bindUpdater() {
+    const btn = $('#checkUpdates');
+    const chk = $('#updateAutoCheck');
+    const hint = $('#updateHint');
+    if (!btn || !chk || !hint) return;
+    const U = nativePlugin('MiaUpdater');
+    if (!U || !U.getState) {
+      btn.disabled = true;
+      chk.disabled = true;
+      hint.textContent = "Aggiornamenti automatici: solo nell'app Android. Nella versione web ricarica la pagina per avere l'ultima versione.";
+      return;
+    }
+    try {
+      const s = await U.getState();
+      chk.checked = s.autoCheck !== false;
+      hint.textContent = 'Versione installata ' + s.versionName + ' (build ' + s.versionCode + '). '
+        + 'Controllo automatico ogni 12 ore: avviso una volta per nuova versione, '
+        + 'installazione solo con il tuo OK. Chat, chiavi, backup e modelli offline scaricati restano.';
+    } catch (_) {
+      btn.disabled = true;
+      chk.disabled = true;
+      hint.textContent = 'Aggiornamenti automatici non disponibili in questa versione.';
+      return;
+    }
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      try {
+        await U.checkNow();
+      } catch (_) {
+        toast('Controllo aggiornamenti non riuscito: riprova');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+    chk.addEventListener('change', async () => {
+      try {
+        const r = await U.setAutoCheck({ enabled: chk.checked });
+        chk.checked = !!r.autoCheck;
+        toast(chk.checked ? 'Avvisi aggiornamenti accesi' : 'Avvisi aggiornamenti spenti');
+      } catch (_) {
+        chk.checked = !chk.checked;
+        toast('Non sono riuscita a cambiare l\'avviso aggiornamenti');
+      }
+    });
+  }
+
   // ─── Modelli di ripiego (in ordine) ───────────────────────
   function renderFallbacks() {
     const ol = $('#fallbackList');
@@ -119,7 +168,7 @@
 
   function bindFallbacks() {
     const sel = $('#fbProvider');
-    Object.entries(P.PRESETS).forEach(([id, p]) => {
+    Object.entries(P.PRESETS).filter(([id]) => id !== 'offline').forEach(([id, p]) => {
       const o = document.createElement('option');
       o.value = id;
       o.textContent = p.label;
@@ -194,6 +243,7 @@
       }
       ul.appendChild(li);
     });
+    if (window.MiaOffline) { window.MiaOffline.refresh().then(() => window.MiaOffline.render()); window.MiaOffline.render(); }
     $('#picker').hidden = false;
   }
 
@@ -572,6 +622,7 @@
     if (typeof c.repo === 'string' && /^[\w.-]+\/[\w.-]+$/.test(c.repo)) out.repo = c.repo; // il repository della chat
     for (const m of c.messages.slice(0, 2000)) {
       if (!m || typeof m !== 'object' || !['user', 'assistant', 'tool'].includes(m.role)) continue;
+      if (m.role === 'assistant' && /^Carico .+ sul telefono e genero la risposta/.test(String(m.content || ''))) continue; // indicatore transitorio, mai in backup/sync/import
       const n = { role: m.role, content: str(m.content, 300000) };
       if (m.error) n.error = true;
       if (m.appGate) n.appGate = true;
@@ -961,6 +1012,6 @@
     btn.disabled = false;
   }
 
-    return { renderErrorLog, proposeLesson, clearErrorLog, renderLessons, approveLesson, deleteLesson, testKeys, restoreSections, showVersion, bindFallbacks, openPicker, closePicker, editMessage, openDrawer, closeDrawer, fillProviderFields, openSettings, saveProviderFields, closeSettings, syncSearchFields, renderMcpList, renderModelResults, loadModels, exportChats, cleanConversation, importChats, exportBackup, importBackup, renderStatus };
+    return { renderErrorLog, proposeLesson, clearErrorLog, renderLessons, approveLesson, deleteLesson, testKeys, restoreSections, showVersion, bindUpdater, bindFallbacks, openPicker, closePicker, editMessage, openDrawer, closeDrawer, fillProviderFields, openSettings, saveProviderFields, closeSettings, syncSearchFields, renderMcpList, renderModelResults, loadModels, exportChats, cleanConversation, importChats, exportBackup, importBackup, renderStatus };
   };
 })(window);

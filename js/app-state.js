@@ -105,10 +105,15 @@
     const preset = P.PRESETS[provider] || P.PRESETS.custom;
     const p = profile(provider);
     const model = (pick && pick.model) || p.model;
+    if (provider === 'offline') return !!model && !!(global.MiaOffline && global.MiaOffline.isReady(model));
     return !!model && (!preset.needsKey || !!p.apiKey);
   }
 
   function modelLabel(provider, model) {
+    if (provider === 'offline') {
+      const m = global.MiaOffline && (global.MiaOffline.allModels ? global.MiaOffline.allModels() : global.MiaOffline.MODELS).find((x) => x.id === model);
+      return 'Offline · ' + (m ? m.name : model);
+    }
     const preset = P.PRESETS[provider] || P.PRESETS.custom;
     return (preset.short || preset.label) + ' · ' + model;
   }

@@ -110,6 +110,8 @@
   let conversations = load(LS_CONVS, []);
   conversations.forEach((c) => {
     if (c && typeof c.repo !== 'string') c.repo = settings.githubRepo || ''; // chat esistenti: restano sul repository di prima
+    // indicatori di caricamento offline salvati per errore come risposte (bug 2026-12-30): via da chat e cronologia
+    if (c && Array.isArray(c.messages)) c.messages = c.messages.filter((m) => !(m && m.role === 'assistant' && /^Carico .+ sul telefono e genero la risposta/.test(String(m.content || ''))));
   });
   let currentId = load(LS_CURRENT, null);
   let busy = false;
@@ -441,8 +443,9 @@
   const personal = window.MiaAppPersonal({ $, P, settings, LS_SETTINGS, save, toast, uid, current, newChat, selectModel, profile, closeSettings, closeDrawer, autoGrow, setPendingStart: (v) => (pendingStart = v) }); // memoria a blocchi, ricette, personaggi: js/app-personal.js
 
   // ─── Impostazioni: js/app-settings.js ───
+  if (window.MiaOffline) window.MiaOffline.init({ settings, profile, selectModel, closePicker: () => closePicker(), openPicker: () => openPicker('switch'), toast });
   let pickerMode = 'switch'; // 'switch' = cambia modello attivo, 'retry' = rigenera l'ultima risposta
-  const { restoreSections, showVersion, bindFallbacks, openPicker, closePicker, editMessage,
+  const { restoreSections, showVersion, bindUpdater, bindFallbacks, openPicker, closePicker, editMessage,
     openDrawer, closeDrawer: closeDrawerImpl, fillProviderFields, openSettings: openSettingsImpl, saveProviderFields,
     closeSettings: closeSettingsImpl, syncSearchFields, renderMcpList, renderModelResults, loadModels, testKeys, renderErrorLog, proposeLesson, clearErrorLog,
     exportChats, cleanConversation: cleanConversationImpl, importChats, exportBackup, importBackup, approveLesson, deleteLesson } = window.MiaAppSettings({
@@ -582,12 +585,49 @@
       else if (act.dataset.act === 'edit') editMessage(index);
     });
 
+    function openSettingsSection(id) {
+      $('#toolsSheet').hidden = true;
+      openSettings();
+      const sec = document.getElementById(id);
+      if (sec) { sec.open = true; sec.scrollIntoView({ block: 'start' }); }
+    }
+    function renderToolsSheet() {
+      const offline = settings.provider === 'offline';
+      $('#toolsStatus').textContent = offline
+        ? 'Modello offline attivo: strumenti GitHub, web e MCP spenti. Qwen3 fa solo chat sul telefono.'
+        : (settings.agentEnabled ? 'Modalità agente attiva. Scegli quali strumenti Mia può usare.' : 'Modalità agente spenta: scegli un preset per attivarla.');
+      $('#toolsBadge').textContent = settings.provider === 'offline' || !settings.agentEnabled ? '0' : ({ tutti: '5', lettura: '2', github: '3', file: '3' }[settings.toolPreset || 'tutti'] || '3');
+      document.querySelectorAll('[data-tool-preset]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.toolPreset === (settings.toolPreset || 'tutti'))));
+    }
+    function openTools() { closeDrawer(); renderToolsSheet(); $('#toolsSheet').hidden = false; }
     document.addEventListener('click', (e) => {
+      const sec = e.target.closest('[data-open-section]');
+      if (sec) return openSettingsSection(sec.dataset.openSection);
+      if (e.target.closest('[data-open-recipes]')) { closeDrawer(); newChat(); toast('Scegli una ricetta di lavoro qui sotto'); return; }
       if (e.target.closest('[data-open-settings]')) openSettings();
+    });
+    $('#toolsBtn').addEventListener('click', openTools);
+    $('#themeToggle').addEventListener('click', () => {
+      settings.theme = document.documentElement.dataset.theme === 'light' || (settings.theme === 'auto' && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'dark' : 'light';
+      save(LS_SETTINGS, settings); applyTheme();
+      $('#themeToggle').textContent = settings.theme === 'light' ? 'Passa al tema scuro' : 'Passa al tema chiaro';
+      toast(settings.theme === 'light' ? 'Tema chiaro attivo' : 'Tema scuro attivo');
+    });
+    $('#drawerTools').addEventListener('click', openTools);
+    $('#closeTools').addEventListener('click', () => ($('#toolsSheet').hidden = true));
+    $('#toolsSheet').addEventListener('click', (e) => {
+      if (e.target.id === 'toolsSheet') return ($('#toolsSheet').hidden = true);
+      const b = e.target.closest('[data-tool-preset]');
+      if (!b) return;
+      settings.toolPreset = b.dataset.toolPreset;
+      settings.agentEnabled = settings.provider !== 'offline';
+      save(LS_SETTINGS, settings);
+      renderToolsSheet();
+      toast(settings.provider === 'offline' ? 'Preset salvato: con Qwen3 offline gli strumenti restano spenti' : 'Strumenti: ' + b.querySelector('b').textContent);
     });
     $('#closeSettings').addEventListener('click', closeSettings);
 
-    $('#modelBtn').addEventListener('click', () => (isConfigured() ? openPicker('switch') : openSettings()));
+    $('#modelBtn').addEventListener('click', () => openPicker('switch'));
     $('#closePicker').addEventListener('click', closePicker);
     $('#picker').addEventListener('click', (e) => {
       if (e.target.id === 'picker') return closePicker();
@@ -700,6 +740,7 @@
     bindRepoUsage();
     restoreSections();
     showVersion();
+    bindUpdater();
     $('#speedReset').addEventListener('click', () => {
       settings.speedStats = {};
       save(LS_SETTINGS, settings);

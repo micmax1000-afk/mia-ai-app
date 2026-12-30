@@ -5,6 +5,7 @@ App di chat AI personale per Android (Capacitor), senza bundler: HTML + CSS + Ja
 ## Funzioni
 
 - Chat con risposte in streaming, pulsante ■ per fermare
+- **Modelli offline** (solo app Android): dal selettore modello apri il **gestore modelli offline** (categorie Consigliati/Leggeri/Più bravi/Personalizzati, schede con dimensione, licenza e dettagli) e puoi scaricare Qwen3 1.7B (1,28 GB, consigliato con almeno 6 GB di RAM), Qwen3 0.6B (397 MB), Gemma 3 1B (806 MB, termini Gemma di Google) o Qwen2.5 1.5B (1,12 GB), tutti Q4_K_M da Hugging Face con revisione fissata e verifica SHA-256. Il download parte solo se tocchi Scarica (meglio in Wi-Fi), si può annullare e **riprendere dai byte già scaricati** anche chiudendo l'app, e riprova da solo se la rete cade. I modelli restano nello storage dell'app: non sono nell'APK, non entrano nel backup cifrato né nella sincronizzazione, e puoi eliminarli per liberare spazio. Offline funzionano chat e Robottino Normale senza internet; strumenti GitHub/web/MCP restano spenti e gli allegati binari non sono supportati (solo testo). Nella versione web non sono disponibili. Puoi anche aggiungere un **modello personalizzato**: link HTTPS diretto a un file `.gguf` (per esempio Hugging Face), nome e formato chat (ChatML/Gemma/Llama/generico), SHA-256 facoltativa; fonte e licenza sono a carico tuo, senza SHA-256 l'impronta non è controllata e sopra circa 2,5 GB il Redmi può non reggerlo. Motore: llama.cpp via plugin Dust (Apache-2.0) e downloader locale con ripresa.
 - Più conversazioni salvate sul dispositivo (menu ☰, con ricerca in titolo e messaggi: anteprima del messaggio trovato con la parola evidenziata, tocco per aprire; 📌 fissa una chat in alto, 🗄 la archivia in una sezione separata senza cancellarla), modifica messaggio, rigenera, copia
 - Markdown nelle risposte (codice con pulsante «Copia»)
 - Istruzioni di sistema (personalità) e creatività regolabili
@@ -123,6 +124,8 @@ In **Impostazioni → Modalità agente → Connettori (MCP)** puoi collegare ser
 [MCP](https://modelcontextprotocol.io) con trasporto «Streamable HTTP» (indirizzo `https://…`, token facoltativo).
 Premi **Prova**: Mia legge gli strumenti del server e puoi disattivare quelli che non servono (troppi strumenti confondono i modelli).
 
+> **Attenzione — niente http dall'app Android:** i collegamenti `http://` dall'app Android **non funzionano più** (traffico in chiaro e contenuti misti disattivati). Usa indirizzi `https://` per connettori MCP, provider personalizzati e qualsiasi server. Bridge e server locali in http non sono supportati dall'app Android. La versione web non cambia per questa scelta (resta soggetta alle regole del browser).
+
 - Gli strumenti compaiono al modello come `mcp_<connettore>_<strumento>`.
 - Se un connettore offre `web_search` o `web_fetch` (per esempio Parallel), Mia nasconde la propria ricerca/lettura web e dice al modello di usare quella del connettore, così non serve nominarlo. Si disattiva con la casella in Impostazioni.
 - Quelli che il server non dichiara «di sola lettura» chiedono sempre conferma. I contenuti restituiti sono trattati come dati, non come istruzioni.
@@ -139,9 +142,9 @@ node bridge/mia-bridge.js --root ~/progetti/mio-progetto
 # opzioni: --token <testo>  --port 8787  --host 0.0.0.0  --readonly
 ```
 
-Il programma stampa token e indirizzo. In Mia: Impostazioni → Modalità agente → Connettori → «Aggiungi», incolla indirizzo (`http://…:8787/mcp`) e token, poi **Prova**.
+Il programma stampa token e indirizzo. **Dall'app Android questo collegamento `http://…:8787/mcp` non funziona più**: l'app accetta solo `https://`, quindi il Bridge in http locale non è supportato sul telefono (serve un tunnel https, per esempio Tailscale, oppure usare la versione web dove il browser lo permette).
 
-- **Raggiungibilità:** di base ascolta solo su `localhost`. Per il telefono sulla stessa Wi-Fi avvia con `--host 0.0.0.0` e usa l'indirizzo IP del computer; da fuori casa serve un tunnel con accesso protetto (per esempio Tailscale). Non esporre la porta a internet.
+- **Raggiungibilità:** di base ascolta solo su `localhost`. L'indirizzo IP del computer sulla stessa Wi-Fi è `http://` e dall'app Android viene bloccato; da fuori casa (e per il telefono in generale) serve un tunnel https con accesso protetto (per esempio Tailscale). Non esporre la porta a internet.
 - **Sicurezza:** il token è obbligatorio e confrontato in tempo costante; con `--host` di rete deve avere almeno 16 caratteri. `read_file`, `write_file`, `edit_file` e `list_dir` non escono dalla cartella di lavoro (nemmeno con `..` o collegamenti simbolici).
   **`run_command` invece è una shell vera, con i tuoi permessi, e non è confinata nella cartella**: l'app chiede conferma a ogni comando, ma chi ha il token può eseguirne quanti vuole. Usa `--readonly` per disattivare comandi, scritture e modifiche.
 - Ogni chiamata viene scritta nel terminale del server.
@@ -195,15 +198,38 @@ Il file contiene solo le conversazioni, **non** chiavi, token o impostazioni (va
 - Chat, chiavi e impostazioni stanno nel browser di quel dispositivo. **Su Android** chiavi API, token GitHub, chiave di ricerca e token MCP stanno invece nell'archivio sicuro del sistema (cifrati con chiave del Keystore, plugin `@aparajita/capacitor-secure-storage`): la migrazione da `localStorage` avviene da sola al primo avvio e nell'uso non cambia nulla. Per averle su più dispositivi usa la **sincronizzazione con un repository privato** o Esporta/Importa (vedi sopra); le chiavi vanno inserite su ogni dispositivo.
 - I dati stanno nel `localStorage` dell'indirizzo `micmax1000-afk.github.io`: altri siti ospitati su GitHub Pages con lo stesso account condividono quello spazio. Usa un browser o un profilo dedicato se ne hai.
 
-## APK con GitHub Actions
+## APK con GitHub Actions e aggiornamenti automatici
 
-1. Ogni push (o **Actions → Build APK → Run workflow**) compila l'APK.
-2. A fine job scarica l'artifact **`mia-ai-debug-apk`** e installalo sul telefono
-   (abilita «Installa app sconosciute»).
+1. Ogni push (branch inclusi) e ogni pull request compila l'APK di prova
+   (artefatto `mia-ai-debug-apk`). Solo il push su `main` pubblica anche una
+   **GitHub Release** `v<versione>-b<run_number>` con `mia-ai.apk`: sul
+   telefono arrivano solo versioni deliberate, non le build di prova.
+2. L'app Android controlla le release **ogni 12 ore** (plugin locale
+   `plugins/app-updater`): se c'è una build più nuova avvisa **una volta** con
+   una notifica; toccandola (o da **Impostazioni → Sincronizzazione e dati →
+   «Controlla aggiornamenti»**) vedi le note e decidi tu con «Aggiorna» /
+   «Più tardi». Lì c'è anche l'interruttore degli avvisi. Prima di installare
+   l'app verifica che la firma sia la stessa; dopo l'aggiornamento mostra le
+   «Novità» una volta sola. Chat, chiavi, backup, modelli offline scaricati e uso quotidiano
+   non vengono toccati. Android chiede il permesso «installa app
+   sconosciute» per Mia una volta sola e la conferma **Installa** a ogni
+   aggiornamento: è una regola di Android fuori dal Play Store: l'unica voce nuova sta nelle Impostazioni.
 
 La firma usa la chiave fissa `resources/signing/miaai-debug.keystore` (password `android`),
 così ogni nuovo APK si installa sopra il precedente senza perdere le chat.
-Tieni il repo **privato**.
+
+**Passo manuale (una volta sola):** il workflow aggiornato è pronto in
+[`docs/workflow-build-apk.yml`](docs/workflow-build-apk.yml): copialo in
+`.github/workflows/build-apk.yml` sostituendo il contenuto attuale (il
+connettore GitHub non può scrivere in `.github/workflows`). Fallo sul branch
+della pull request prima di unirla, oppure su `main` subito dopo l'unione:
+nel secondo caso quel push crea già la prima release.
+
+**Prima installazione (0.6.0 sopra la 0.5.0):** scarica `mia-ai.apk` dalla
+prima release e installalo **sopra** l'app attuale, senza disinstallare
+(stessa firma): chat, chiavi e dati restano. Da lì in poi gli aggiornamenti
+arrivano da soli con l'avviso. Per sicurezza, prima fai un backup completo
+cifrato da Impostazioni → Sincronizzazione e dati.
 
 ## Icona
 
@@ -261,6 +287,7 @@ Test end-to-end con Playwright, servizi esterni simulati (circa 1 minuto). Detta
 - `js/app-stats.js` — statistiche di velocità e consumo token/costo
 - `js/app.js` — conversazioni, impostazioni, UI
 - `js/app-fix.js` — gestione classe `sheet-open` per bloccare lo scroll dello sfondo
+- `plugins/app-updater/` — plugin Capacitor locale (solo Android): controllo aggiornamenti da GitHub Releases ogni 12 ore, notifica, download e installazione con verifica della firma; `docs/workflow-build-apk.yml` è il workflow da incollare una volta sola
 
 
 ## Repository di ogni chat e consumo di token
@@ -290,7 +317,7 @@ In Impostazioni → *Istruzioni, memoria e aspetto* la memoria può stare in tre
 
 ## Impostazioni a sezioni e versione dell'app
 - Le Impostazioni sono divise in **sezioni a tendina** (di serie solo «Modello e chiave» è aperta): *Istruzioni, memoria e aspetto*, *Ripiego, velocità e lavoro in background*, *GitHub*, *Modalità agente e strumenti* (con immagini, ricerca web e connettori in sotto-tendine), *Sincronizzazione e dati*. Accanto a ogni titolo c'è una riga di riassunto (per esempio «2 modelli di ripiego · ripresa automatica sì»). L'app ricorda quali sezioni hai aperto. I campi nelle sezioni chiuse vengono salvati lo stesso.
-- In fondo, nella sezione dei dati, c'è la **versione** («Mia AI · versione 0.5.0.57 (build 57)»). A ogni build dell'APK il numero di build aumenta da solo (`versionCode` = numero dell'esecuzione del workflow), così l'APK nuovo si installa **sopra** quello vecchio senza perdere le chat.
+- In fondo, nella sezione dei dati, c'è la **versione** («Mia AI · versione 0.6.0.160 (build 160)») e, sotto, **«Controlla aggiornamenti»** con l'interruttore degli avvisi (solo app Android; vedi «APK con GitHub Actions e aggiornamenti automatici»). A ogni build dell'APK il numero di build aumenta da solo (`versionCode` = numero dell'esecuzione del workflow), così l'APK nuovo si installa **sopra** quello vecchio senza perdere le chat.
 - **Modelli di ripiego**: fino a **8**. Un modello che risponde «limite raggiunto / occupato» viene saltato per 2 minuti (1 ora se il limite è giornaliero): Mia passa subito al successivo. Se tutti falliscono il messaggio elenca ogni modello provato e il motivo.
 
 ## Velocità dei modelli e risposta «a poco a poco»

@@ -1,6 +1,6 @@
 {
   "name": "mia-ai-app",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Mia AI — chat AI personale (Capacitor, Android)",
   "private": true,
   "scripts": {
@@ -25,7 +25,11 @@
     "@capacitor/share": "7.0.4",
     "@capacitor/status-bar": "7.0.6",
     "@capgo/capacitor-share-target": "7.0.8",
-    "capacitor-native-settings": "7.0.2"
+    "app-updater": "file:plugins/app-updater",
+    "capacitor-native-settings": "7.0.2",
+    "dust-core-capacitor": "0.1.5",
+    "dust-llm-capacitor": "0.2.12",
+    "dust-serve-capacitor": "0.1.19"
   },
   "devDependencies": {
     "@capacitor/cli": "7.6.11"
