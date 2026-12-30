@@ -55,6 +55,7 @@ Serve Node 18 o più recente. Il runner prepara da solo la cartella `www/` (`scr
 | 58 | chat fissate (in alto) e archiviate (sezione separata), flag conservati in importazione |
 | 68 | Tamagotchi di Robottino: selettore Normale/Gioco, barre, Dai da mangiare/Coccola, Acchiappa la stella, stato salvato e riletto, riposo/sveglia |
 | 67 | modalità Robottino: saluto→pronto, ascolto/pensiero/parla con bocca che alterna, sottotitoli, domanda e risposta in chat, ops, riposo/risveglio, uscita alla chat (microfono, voce e modello simulati) |
+| 71 | aggiornamenti automatici: voce in Impostazioni (plugin simulato), versione web disattivata, plugin locale/workflow/README |
 | 66 | navigazione web guidata: segue solo collegamenti pertinenti, limite 5 pagine, estratti con URL citati, niente login |
 | 65 | documenti interrogabili: aggiungi testo/file, pezzo pertinente con fonte citata, esportazione, cancellazione |
 | 64 | checkpoint: piano approvato e scritture confermate salvati subito, ripresa automatica dal checkpoint |

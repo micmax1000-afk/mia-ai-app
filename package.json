@@ -25,6 +25,7 @@
     "@capacitor/share": "7.0.4",
     "@capacitor/status-bar": "7.0.6",
     "@capgo/capacitor-share-target": "7.0.8",
+    "app-updater": "file:plugins/app-updater",
     "capacitor-native-settings": "7.0.2",
     "dust-core-capacitor": "0.1.5",
     "dust-llm-capacitor": "0.2.12",
