@@ -49,6 +49,7 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
   console.log('home grafica =', await page.evaluate(()=>document.querySelector('.empty h1').textContent),
     '| suggerimenti =', await page.locator('.suggestion-grid .chip').count(),
     '| modello in alto =', await page.evaluate(()=>document.querySelector('#modelHint').textContent));
+
   await page.click('#toolsBtn'); await page.waitForTimeout(200);
   console.log('strumenti aperti =', await page.evaluate(()=>!document.querySelector('#toolsSheet').hidden),
     '| preset =', await page.locator('[data-tool-preset]').count());
@@ -76,6 +77,42 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
   await page.waitForSelector('.msg.assistant .bubble:has-text("Ciao offline")', {timeout:8000});
   console.log('chat offline streaming = true | contesto =', await page.evaluate(()=>window.__offlineState.chats[0].context),
     '| no_think =', await page.evaluate(()=>window.__offlineState.chats[0].system.includes('/no_think')));
+
+  console.log('prompt anti-loop =', await page.evaluate(()=>{
+    const T=window.MiaOffline._test, M=window.MiaOffline.MODELS;
+    const msgs=[{role:'system',content:'SYS /no_think'},{role:'user',content:'Ciao'}];
+    const chatml=T.buildPrompt(M[1],msgs), gemma=T.buildPrompt(M[2],msgs), llama=T.buildPrompt({template:'llama'},msgs), gen=T.buildPrompt({template:'generico'},msgs);
+    const sys=window.__offlineState.chats[0].system;
+    return [
+      chatml==='<|im_start|>system\nSYS /no_think<|im_end|>\n<|im_start|>user\nCiao<|im_end|>\n<|im_start|>assistant\n',
+      gemma.includes('<start_of_turn>user\nSYS /no_think\n\nCiao<end_of_turn>') && gemma.endsWith('<start_of_turn>model\n'),
+      llama.startsWith('<|begin_of_text|><|start_header_id|>system') && llama.includes('<|eot_id|>'),
+      gen.endsWith('Assistente:'),
+      (sys.match(/Sei Mia/g)||[]).length===1 && !sys.includes('utile e cordiale'),
+      T.cleanOutput('Risposta.|im_end|Sei Mia, un assistente utile e cordiale.')==='Risposta.',
+      T.cleanOutput('Risposta.<end_of_turn>altro')==='Risposta.',
+      T.detectLoop('Sei Mia, un assistente utile e cordiale. '.repeat(4)),
+      !T.detectLoop('Ciao, come posso aiutarti oggi?'),
+      T.stopSequencesFor(M[1]).includes('<|im_end|>') && T.stopSequencesFor(M[2]).includes('<end_of_turn>'),
+      T.samplerFor(0).temperature===0.7 && T.samplerFor(0.7).repeatPenalty===1.15
+    ].join(',');
+  }));
+
+  console.log('caricamento grande =', await page.evaluate(async ()=>{
+    const pl=window.__miaOfflinePlugin, orig=pl.chat;
+    window.__miaOfflineFirstTokenMs=400;
+    const shown=[];
+    pl.chat=async ()=>{ await new Promise(r=>setTimeout(r,1500)); return {text:'tardi'}; };
+    let err='';
+    try { await window.MiaOffline.chat({model:'qwen3-1.7b-q4_k_m',systemPrompt:'',temperature:0.7},[{role:'user',content:'Ciao'}],(t)=>shown.push(t)); }
+    catch(e){ err=e.message; }
+    pl.chat=async ()=>{ throw new Error('native boom 42'); };
+    let err2='';
+    try { await window.MiaOffline.chat({model:'qwen3-1.7b-q4_k_m',systemPrompt:'',temperature:0.7},[{role:'user',content:'Ciao'}],()=>{}); }
+    catch(e){ err2=e.message; }
+    pl.chat=orig; delete window.__miaOfflineFirstTokenMs;
+    return [shown.some(t=>t.includes('Carico Qwen3 1.7B')), err.includes('non ha iniziato a rispondere'), err2.includes('native boom 42')].join(',');
+  }));
   await page.click('#toolsBtn'); await page.waitForTimeout(200);
   console.log('strumenti spenti offline =', await page.evaluate(()=>document.querySelector('#toolsStatus').textContent.includes('spenti')),
     '| badge =', await page.evaluate(()=>document.querySelector('#toolsBadge').textContent));

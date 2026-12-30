@@ -11,7 +11,7 @@
   const MODELS = [
     {
       id: 'qwen3-1.7b-q4_k_m', name: 'Qwen3 1.7B', quant: 'Q4_K_M',
-      bytes: 1282439264, sizeLabel: '1,28 GB', minRamGb: 6, context: 2048,
+      bytes: 1282439264, sizeLabel: '1,28 GB', minRamGb: 6, context: 1536,
       url: 'https://huggingface.co/ggml-org/Qwen3-1.7B-GGUF/resolve/daeb8e2d528a760970442092f6bf1e55c3b659eb/Qwen3-1.7B-Q4_K_M.gguf', sha256: 'd2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5',
       template: 'chatml', think: true, license: 'Apache 2.0', note: 'Consigliato se il telefono ha almeno 6 GB di RAM: italiano migliore, chat e Robottino senza internet.'
     },
@@ -30,7 +30,7 @@
     },
     {
       id: 'qwen2.5-1.5b-instruct-q4_k_m', name: 'Qwen2.5 1.5B', quant: 'Q4_K_M',
-      bytes: 1117320736, sizeLabel: '1,12 GB', minRamGb: 6, context: 2048,
+      bytes: 1117320736, sizeLabel: '1,12 GB', minRamGb: 6, context: 1536,
       url: 'https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/91cad51170dc346986eccefdc2dd33a9da36ead9/qwen2.5-1.5b-instruct-q4_k_m.gguf', sha256: '6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e',
       template: 'chatml', think: false, license: 'Apache 2.0',
       note: 'Generazione precedente Qwen, molto stabile: buon italiano, più lento del piccolo.'
@@ -82,6 +82,62 @@
     if (allModels().some((m) => m.url === url.href)) return { error: 'Questo modello è già nel catalogo.' };
     const slug = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32) || 'modello';
     return { model: { id: 'custom-' + slug + '-' + Date.now().toString(36), name, url: url.href, template, sha256 } };
+  }
+
+
+  // --- Prompt, stop e anti-loop (bug reale Redmi 2026-12-30: Qwen3 0.6B
+  // ripeteva il system prompt con |im_end| visibile). Niente applyTemplate
+  // Dust: il prompt si costruisce qui, esatto per famiglia, system una volta.
+  const SPECIAL_TOKENS = ['<|im_end|>', '<|im_start|>', '<|endoftext|>', '<end_of_turn>', '<start_of_turn>', '<|eot_id|>', '<|start_header_id|>', '<|end_header_id|>', '<|begin_of_text|>', '|im_end|', '|im_start|', '|eot_id|'];
+  function stopSequencesFor(m) {
+    if (m.template === 'gemma') return ['<end_of_turn>', '<start_of_turn>'];
+    if (m.template === 'llama') return ['<|eot_id|>', '<|start_header_id|>'];
+    if (m.template === 'generico') return ['\nUtente:', '\nIstruzioni:'];
+    return ['<|im_end|>', '<|im_start|>', '<|endoftext|>'];
+  }
+  function buildPrompt(m, messages) {
+    if (m.template === 'gemma') {
+      const sys = messages.filter((x) => x.role === 'system').map((x) => x.content).join('\n');
+      let first = true;
+      return messages.filter((x) => x.role !== 'system').map((x) => {
+        const role = x.role === 'assistant' ? 'model' : 'user';
+        const body = first && sys ? sys + '\n\n' + x.content : x.content;
+        first = false;
+        return '<start_of_turn>' + role + '\n' + body + '<end_of_turn>\n';
+      }).join('') + '<start_of_turn>model\n';
+    }
+    if (m.template === 'llama') {
+      return '<|begin_of_text|>' + messages.map((x) => '<|start_header_id|>' + x.role + '<|end_header_id|>\n\n' + x.content + '<|eot_id|>').join('') + '<|start_header_id|>assistant<|end_header_id|>\n\n';
+    }
+    if (m.template === 'generico') {
+      return messages.map((x) => (x.role === 'system' ? 'Istruzioni' : x.role === 'assistant' ? 'Assistente' : 'Utente') + ': ' + x.content).join('\n\n') + '\n\nAssistente:';
+    }
+    // ChatML (Qwen3/Qwen2.5 e personalizzati ChatML): turno assistant aperto.
+    return messages.map((x) => '<|im_start|>' + x.role + '\n' + x.content + '<|im_end|>').join('\n') + '\n<|im_start|>assistant\n';
+  }
+  function cleanOutput(raw) {
+    let t = String(raw || '');
+    // Tronca al primo token speciale/di fine turno, anche senza '<' iniziale.
+    let cut = t.length;
+    for (const tok of SPECIAL_TOKENS) { const i = t.indexOf(tok); if (i >= 0 && i < cut) cut = i; }
+    t = t.slice(0, cut);
+    t = t.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/<\/?think>/gi, '');
+    return t.trim();
+  }
+  function detectLoop(text) {
+    const t = String(text || '').replace(/\s+/g, ' ').trim();
+    if (t.length < 120) return false;
+    // Stessa frase/blocco ripetuto 3+ volte = loop del modello piccolo.
+    const sentences = t.split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter((x) => x.length >= 25);
+    const counts = {};
+    for (const x of sentences) { counts[x] = (counts[x] || 0) + 1; if (counts[x] >= 3) return true; }
+    const chunk = t.slice(0, 60);
+    if (chunk.length === 60 && t.split(chunk).length - 1 >= 3) return true;
+    return false;
+  }
+  function samplerFor(temperature) {
+    const t = Number(temperature);
+    return { temperature: Number.isFinite(t) && t > 0 ? Math.min(0.85, Math.max(0.55, t)) : 0.7, topP: 0.9, topK: 40, repeatPenalty: 1.15, repeatLastN: 128 };
   }
 
   // Adapter per i plugin Dust (Apache-2.0, Capacitor 7): Serve scarica e
@@ -224,42 +280,27 @@
           loadedId = o.id;
         }
         const messages = [{ role: 'system', content: o.system }].concat(o.messages || []);
-        let prompt = null;
-        try {
-          const tpl = await LLM.applyTemplate({ modelId: o.id, messages, addGenerationPrompt: true, enableThinking: false });
-          prompt = tpl && tpl.prompt;
-        } catch (_) {}
+        const prompt = buildPrompt(m, messages);
         return await new Promise(async (resolve, reject) => {
-          let done = false; const handles = [];
+          let done = false; const handles = []; let raw = '';
           const finish = async (fn, v) => { if (done) return; done = true; for (const h of handles) { try { await h.remove(); } catch (_) {} } fn(v); };
           try {
-            handles.push(await LLM.addListener('inferenceComplete', (e) => { if (e.modelId === o.id) finish(resolve, { text: e.text || '' }); }));
-            handles.push(await LLM.addListener('inferenceFailed', (e) => { if (e.modelId === o.id) finish(reject, new Error(e.error || 'inference failed')); }));
-            const req = { modelId: o.id, maxTokens: 512, sampler: { temperature: o.temperature == null ? 0.7 : o.temperature, topP: 0.9, repeatPenalty: 1.1 } };
-            // Le versioni Dust fissate (LLM 0.2.12) vogliono sempre `prompt`:
-            // se applyTemplate non risponde, costruisci a mano il template
-            // giusto per il modello (ChatML per Qwen, turni per Gemma).
-            req.stopSequences = m.template === 'gemma' ? ['<end_of_turn>'] : m.template === 'llama' ? ['<|eot_id|>'] : m.template === 'generico' ? ['\nUtente:'] : ['<|im_end|>'];
-            if (!prompt) {
-              if (m.template === 'gemma') {
-                const sys = messages.filter((x) => x.role === 'system').map((x) => x.content).join('\n');
-                let first = true;
-                prompt = messages.filter((x) => x.role !== 'system').map((x) => {
-                  const role = x.role === 'assistant' ? 'model' : 'user';
-                  const body = first && sys ? sys + '\n\n' + x.content : x.content;
-                  first = false;
-                  return '<start_of_turn>' + role + '\n' + body + '<end_of_turn>\n';
-                }).join('') + '<start_of_turn>model\n';
-              } else if (m.template === 'llama') {
-                prompt = '<|begin_of_text|>' + messages.map((x) => '<|start_header_id|>' + x.role + '<|end_header_id|>\n\n' + x.content + '<|eot_id|>').join('') + '<|start_header_id|>assistant<|end_header_id|>\n\n';
-              } else if (m.template === 'generico') {
-                prompt = messages.map((x) => (x.role === 'system' ? 'Istruzioni' : x.role === 'assistant' ? 'Assistente' : 'Utente') + ': ' + x.content).join('\n\n') + '\n\nAssistente:';
-              } else {
-                prompt = messages.map((x) => '<|im_start|>' + x.role + '\n' + x.content + '<|im_end|>').join('\n') + '\n<|im_start|>assistant\n';
+            handles.push(await LLM.addListener('inferenceToken', (e) => {
+              if (e.modelId !== o.id || done) return;
+              raw += String(e.token || '');
+              const clean = cleanOutput(raw);
+              if (detectLoop(clean)) {
+                try { LLM.cancelGeneration({ modelId: o.id }).catch(() => {}); } catch (_) {}
+                finish(resolve, { text: clean, loop: true });
               }
-            }
-            req.prompt = prompt;
-            await LLM.streamGenerate(req);
+            }));
+            handles.push(await LLM.addListener('inferenceComplete', (e) => { if (e.modelId === o.id) finish(resolve, { text: cleanOutput(e.text || raw), loop: detectLoop(cleanOutput(e.text || raw)) }); }));
+            handles.push(await LLM.addListener('inferenceFailed', (e) => { if (e.modelId === o.id) finish(reject, new Error(e.error || 'inference failed')); }));
+            await LLM.streamGenerate({
+              modelId: o.id, prompt, maxTokens: 384,
+              stopSequences: stopSequencesFor(m),
+              sampler: samplerFor(o.temperature)
+            });
           } catch (e) { finish(reject, e); }
         });
       },
@@ -627,21 +668,62 @@
     }
     const clean = messages
       .filter((x) => x.role === 'user' || x.role === 'assistant')
-      .slice(-12)
-      .map((x) => ({ role: x.role, content: String(x.content || '').slice(0, 6000) }));
-    const system = 'Sei Mia, un’assistente personale. Rispondi in italiano, in modo chiaro e breve. Sei un modello piccolo sul telefono, senza internet e senza strumenti: se ti chiedono dati aggiornati, GitHub o azioni, dillo e suggerisci un modello cloud.' + (m.think ? ' /no_think' : '') + '\n' + String(cfg.systemPrompt || '').slice(0, 1500);
+      // Mai reinviare risposte interrotte/in loop o con token speciali:
+      // il modello piccolo le imita e ripete.
+      .filter((x) => !/<\|im_(start|end)\|>|<end_of_turn>|Sei Mia, un assistente utile e cordiale/.test(String(x.content || '')) || x.role === 'user')
+      .slice(-8)
+      .map((x) => ({ role: x.role, content: cleanOutput(String(x.content || '')).slice(0, 3000) }))
+      .filter((x) => x.content);
+    // System UNA sola volta: togli la frase di partenza predefinita da
+    // cfg.systemPrompt (memoria/personaggio restano), niente doppioni che
+    // il modello piccolo ripeteva in loop.
+    const extra = String(cfg.systemPrompt || '')
+      .replace('Sei Mia, un assistente utile e cordiale. Rispondi in italiano, in modo chiaro e conciso, salvo richiesta diversa.', '')
+      .trim().slice(0, 800);
+    const system = 'Sei Mia, un’assistente personale. Rispondi in italiano, in modo chiaro e breve. Sei un modello piccolo sul telefono, senza internet e senza strumenti: se ti chiedono dati aggiornati, GitHub o azioni, dillo e suggerisci un modello cloud.'
+      + (extra ? '\n' + extra : '') + (m.think ? ' /no_think' : '');
     let full = '';
     let handle = null;
+    let loopSeen = false;
+    // Modello grande sul Redmi: caricamento lungo senza segnali sembra
+    // morto. Indicatore con secondi finché non arriva il primo token,
+    // timeout chiaro invece di attesa infinita silenziosa.
+    const firstTokenMs = Number(global.__miaOfflineFirstTokenMs) || 180000;
+    const startedAt = Date.now();
+    let firstToken = false;
+    let tick = null;
+    if (onText) {
+      const show = () => { if (!firstToken) onText('Carico ' + m.name + ' sul telefono… ' + Math.round((Date.now() - startedAt) / 1000) + ' s (la prima risposta può richiedere un minuto)'); };
+      show();
+      tick = setInterval(show, 1000);
+    }
     try {
       if (pl.addListener) {
         handle = await pl.addListener('MiaOfflineToken', (ev) => {
-          if (!ev || ev.id !== m.id) return;
+          if (!ev || ev.id !== m.id || loopSeen) return;
           full += String(ev.text || '');
-          if (onText) onText(full);
+          firstToken = true;
+          const shown = cleanOutput(full);
+          if (detectLoop(shown)) { loopSeen = true; stop(); return; }
+          if (onText) onText(shown);
         });
       }
-      const out = await pl.chat({ id: m.id, context: m.context, system, messages: clean, temperature: Number(cfg.temperature) || 0.7 });
-      const text = String((out && out.text) || full || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+      const out = await Promise.race([
+        pl.chat({ id: m.id, context: m.context, system, messages: clean, temperature: Number(cfg.temperature) || 0.7 }),
+        new Promise((_, reject) => setTimeout(() => {
+          if (!firstToken) { stop(); reject(new Error('timeout caricamento: ' + m.name + ' non ha iniziato a rispondere entro ' + Math.round(firstTokenMs / 1000) + ' secondi. Chiudi altre app e riprova, oppure usa un modello più piccolo.')); }
+        }, firstTokenMs))
+      ]);
+      firstToken = true;
+      if (loopSeen || (out && out.loop)) {
+        const usable = cleanOutput((out && out.text) || full);
+        if (!usable || /Sei Mia/.test(usable.slice(0, 40))) {
+          throw new Error('Il modello piccolo si è bloccato a ripetere la stessa frase. Riprova con una domanda breve, oppure usa un modello più grande dal gestore modelli.');
+        }
+        if (onText) onText(usable);
+        return { text: usable, toolCalls: [], usage: null, truncated: false };
+      }
+      const text = cleanOutput((out && out.text) || full);
       if (!text) throw new Error('Qwen3 non ha prodotto testo. Riprova con una domanda più breve o usa il modello 0.6B.');
       if (onText) onText(text);
       return { text, toolCalls: [], usage: null, truncated: false };
@@ -650,8 +732,10 @@
       if (/memory|ram|oom|alloc/i.test(msg)) throw new Error('Memoria insufficiente per ' + m.name + ' su questo telefono. Chiudi altre app, oppure usa Qwen3 0.6B, Gemma 3 1B o un modello cloud. (Dettaglio: ' + msg.slice(0, 120) + ')');
       if (/not found|no such|path/i.test(msg)) throw new Error('Non trovo il file di ' + m.name + ' sul telefono: apri il selettore modello, elimina il modello e riscaricalo. (Dettaglio: ' + msg.slice(0, 120) + ')');
       if (/architecture|unsupported|format/i.test(msg)) throw new Error(m.name + ' non è supportato dal motore offline di questa build: prova un altro modello dal selettore. (Dettaglio: ' + msg.slice(0, 120) + ')');
+      if (/timeout caricamento/.test(msg)) throw new Error(msg.replace('timeout caricamento: ', ''));
       throw new Error(m.name + ' offline non ha risposto: riprova, oppure scegli un altro modello offline o cloud. (Dettaglio tecnico: ' + msg.slice(0, 160) + ')');
     } finally {
+      if (tick) clearInterval(tick);
       if (handle && handle.remove) try { await handle.remove(); } catch (_) {}
     }
   }
@@ -734,5 +818,5 @@
     refresh().then(render);
     render();
   }
-  global.MiaOffline = { MODELS, allModels, validateCustom, openManager, closeManager, init, render, refresh, isReady, chat, stop, plugin };
+  global.MiaOffline = { MODELS, allModels, validateCustom, openManager, closeManager, init, render, refresh, isReady, chat, stop, plugin, _test: { buildPrompt, cleanOutput, detectLoop, samplerFor, stopSequencesFor } };
 })(window);
