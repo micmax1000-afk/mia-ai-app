@@ -12,7 +12,12 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
   await page.addInitScript(() => {
     localStorage.setItem('miaai_v1_settings', JSON.stringify({provider:'gemini',profiles:{gemini:{apiKey:'k',model:'gemini-3.6-flash'}},agentEnabled:true,toolPreset:'tutti',autoFallback:false,favorites:[{provider:'gemini',model:'gemini-3.6-flash'}],theme:'dark',temperature:0.7}));
     const listeners = {};
-    const state = { downloaded: {}, downloads: [], chats: [], deleted: [] };
+    const state = { downloaded: {}, downloads: [], chats: [], deleted: [], notifRequests: 0 };
+    // Permesso notifiche negato: il download deve partire lo stesso con avviso.
+    window.Capacitor = { Plugins: { LocalNotifications: {
+      checkPermissions: async () => ({ display: 'prompt' }),
+      requestPermissions: async () => { state.notifRequests++; return { display: 'denied' }; }
+    } } };
     window.__offlineState = state;
     window.__miaOfflinePlugin = {
       info: async () => ({ totalRamGb: 6, freeBytes: 42000000000, models: Object.fromEntries(Object.keys(state.downloaded).map(id=>[id,{downloaded:true}])) }),
@@ -51,7 +56,8 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
   await page.evaluate(()=>{ window.MiaOffline.MODELS.forEach(m=>{ m.url='https://example.invalid/'+m.id+'.gguf'; m.sha256='a'.repeat(64); }); window.MiaOffline.render(); });
   await page.click('[data-offline-id="qwen3-0.6b-q4_k_m"][data-offline-act="download"]'); await page.waitForTimeout(400);
   console.log('checksum errato dichiarato =', await page.evaluate(()=>document.querySelector('#offlineBox').textContent.includes('non integro')),
-    '| modello non pronto =', await page.evaluate(()=>!window.MiaOffline.isReady('qwen3-0.6b-q4_k_m')));
+    '| modello non pronto =', await page.evaluate(()=>!window.MiaOffline.isReady('qwen3-0.6b-q4_k_m')),
+    '| permesso notifiche chiesto =', await page.evaluate(()=>window.__offlineState.notifRequests >= 1));
   await page.click('[data-offline-id="qwen3-1.7b-q4_k_m"][data-offline-act="download"]'); await page.waitForTimeout(500);
   console.log('download ok pronto =', await page.evaluate(()=>window.MiaOffline.isReady('qwen3-1.7b-q4_k_m')),
     '| usa visibile =', await page.evaluate(()=>!!document.querySelector('[data-offline-act="use"]')));

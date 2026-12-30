@@ -247,12 +247,28 @@
       box.appendChild(div);
     });
   }
+  // Il download Dust gira in foreground service con notifica di avanzamento:
+  // chiedi il permesso notifiche (Android 13+) prima di partire. Se negato
+  // il download continua lo stesso, ma l'avanzamento si vede solo in app.
+  async function askNotificationPermission() {
+    try {
+      const cap = global.Capacitor;
+      const ln = cap && cap.Plugins && cap.Plugins.LocalNotifications;
+      if (!ln || !ln.checkPermissions) return true;
+      let st = await ln.checkPermissions();
+      if (st && st.display !== 'granted' && ln.requestPermissions) st = await ln.requestPermissions();
+      return !st || st.display === 'granted';
+    } catch (_) { return true; }
+  }
   async function download(m) {
     const pl = plugin();
     if (!pl || downloading) return;
     if (!m.url || !m.sha256) { lastError[m.id] = 'Fonte del modello non verificata: download bloccato.'; return render(); }
     const ok = global.confirm('Scaricare ' + m.name + ' (' + m.sizeLabel + ')?\n\nUsa il Wi-Fi se puoi: con i dati mobili il download consuma ' + m.sizeLabel + ' del tuo piano. Il file resta solo sul telefono e puoi eliminarlo quando vuoi.');
     if (!ok) return;
+    if (!(await askNotificationPermission()) && api) {
+      api.toast('Notifiche spente: il download continua, ma l’avanzamento si vede solo in questa schermata.');
+    }
     downloading = m.id;
     progress[m.id] = { received: 0, total: m.bytes };
     delete lastError[m.id];
@@ -354,7 +370,14 @@
     const box = $('#offlineModels');
     if (box) box.addEventListener('click', (e) => {
       const b = e.target.closest('[data-offline-act]');
-      if (b && !b.disabled) onAction(b.dataset.offlineAct, b.dataset.offlineId);
+      if (b && !b.disabled) {
+        // Nessun errore del percorso offline deve restare silenzioso.
+        Promise.resolve(onAction(b.dataset.offlineAct, b.dataset.offlineId)).catch((err) => {
+          lastError[b.dataset.offlineId] = 'Operazione non riuscita: ' + String((err && err.message) || err || 'errore sconosciuto').slice(0, 160) + '. Riprova.';
+          downloading = null;
+          render();
+        });
+      }
     });
     refresh().then(render);
     render();

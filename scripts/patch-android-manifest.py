@@ -29,6 +29,38 @@ if root_gradle.exists():
 
 p = Path("android/app/src/main/AndroidManifest.xml")
 text = p.read_text()
+
+# Dust Serve scarica con WorkManager in foreground service di tipo dataSync
+# (ModelDownloadWorker chiama setForeground con FOREGROUND_SERVICE_TYPE_DATA_SYNC),
+# ma il manifest di work-runtime dichiara SystemForegroundService SENZA
+# android:foregroundServiceType. Con targetSdk 36 Android rifiuta
+# startForeground con un tipo non dichiarato nel manifest
+# (MissingForegroundServiceTypeException/SecurityException): il worker non
+# cattura quell'eccezione e l'app si chiude appena si tocca «Scarica».
+# Dichiara il tipo sul servizio e i permessi, come chiede la documentazione
+# WorkManager per i foreground service.
+if "SystemForegroundService" not in text:
+    if "xmlns:tools" not in text:
+        text = text.replace(
+            '<manifest xmlns:android="http://schemas.android.com/apk/res/android">',
+            '<manifest xmlns:android="http://schemas.android.com/apk/res/android"\n'
+            '    xmlns:tools="http://schemas.android.com/tools">', 1)
+    fgs = """
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
+"""
+    if "</application>" not in text:
+        raise SystemExit("application tag not found")
+    text = text.replace("</application>", fgs + "    </application>", 1)
+for perm in ("FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC", "POST_NOTIFICATIONS"):
+    if f"android.permission.{perm}" not in text:
+        text = text.replace(
+            "</manifest>",
+            f'    <uses-permission android:name="android.permission.{perm}" />\n</manifest>', 1)
+p.write_text(text)
+
 if "android.intent.action.SEND" in text:
     raise SystemExit(0)
 snippet = """

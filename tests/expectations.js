@@ -609,7 +609,7 @@ module.exports = {
     /strumenti aperti = true \| preset = 4/,
     /preset lettura salvato = lettura/,
     /offline nel selettore = true \| pulsante dimensione = Scarica Qwen3 1\.7B · 1,28 GB/,
-    /checksum errato dichiarato = true \| modello non pronto = true/,
+    /checksum errato dichiarato = true \| modello non pronto = true \| permesso notifiche chiesto = true/,
     /download ok pronto = true \| usa visibile = true/,
     /offline selezionato = Qwen3 1\.7B \/ Sul telefono · senza internet/,
     /chat offline streaming = true \| contesto = 2048 \| no_think = true/,
