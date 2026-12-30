@@ -45,6 +45,9 @@
     set('sync', settings.syncRepo ? settings.syncRepo + (settings.syncAuto ? ' · automatica' : '') : 'non configurata');
     const errN = (settings.errorLog || []).reduce((a, e) => a + (e.count || 1), 0);
     set('status', errN ? errN + ' errori registrati' : 'nessun errore registrato');
+    const np = settings.notificationPrefs || {};
+    const on = ['done','confirm','updates'].filter((k) => np[k] !== false).length;
+    set('notifications', on === 3 ? 'tutte accese' : on === 0 ? 'tutte spente' : on + ' di 3 accese');
   }
 
   /** Versione dell'app (su Android dal sistema, altrimenti da version.json della versione web). */
@@ -68,30 +71,113 @@
     } catch (_) {}
   }
 
+  function notificationPrefs() {
+    if (!settings.notificationPrefs || typeof settings.notificationPrefs !== 'object') settings.notificationPrefs = { done: settings.notifications !== false, confirm: settings.notifications !== false, updates: true };
+    ['done','confirm','updates'].forEach((k) => { if (typeof settings.notificationPrefs[k] !== 'boolean') settings.notificationPrefs[k] = true; });
+    return settings.notificationPrefs;
+  }
+  async function refreshNotificationPermission() {
+    const el = $('#notificationPermission'); const btn = $('#notificationAllow');
+    if (!el || !btn) return;
+    const native = nativePlugin('LocalNotifications');
+    if (native && (native.checkPermissions || native.requestPermissions)) {
+      let state = 'prompt';
+      try { const r = native.checkPermissions ? await native.checkPermissions() : null; state = (r && r.display) || 'prompt'; } catch (_) {}
+      el.textContent = state === 'granted' ? 'Permesso Android: concesso.' : state === 'denied' ? 'Permesso Android: negato. Riaccendilo da Impostazioni del telefono → App → Mia AI → Notifiche.' : 'Permesso Android: da chiedere.';
+      btn.disabled = state === 'granted';
+      btn.textContent = state === 'granted' ? 'Notifiche consentite' : 'Consenti notifiche';
+      return state;
+    }
+    if (typeof Notification !== 'undefined') {
+      el.textContent = Notification.permission === 'granted' ? 'Permesso browser: concesso.' : Notification.permission === 'denied' ? 'Permesso browser: negato. Cambialo nelle impostazioni del sito nel browser.' : 'Permesso browser: da chiedere.';
+      btn.disabled = Notification.permission === 'granted';
+      btn.textContent = Notification.permission === 'granted' ? 'Notifiche consentite' : 'Consenti notifiche';
+      return Notification.permission;
+    }
+    el.textContent = 'Notifiche non disponibili in questo browser.';
+    btn.disabled = true;
+    return 'denied';
+  }
+  async function sendTestNotification() {
+    const native = nativePlugin('LocalNotifications');
+    try {
+      if (native && native.schedule) {
+        if (native.requestPermissions) {
+          const perm = await native.requestPermissions();
+          if (perm && perm.display && perm.display !== 'granted') { toast('Permesso notifiche negato'); await refreshNotificationPermission(); return false; }
+        }
+        await native.schedule({ notifications: [{ id: (Date.now() % 100000) + 77, title: 'Mia AI', body: 'Prova notifica: funziona.' }] });
+      } else if (typeof Notification !== 'undefined') {
+        const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+        if (perm !== 'granted') { toast('Permesso notifiche negato'); await refreshNotificationPermission(); return false; }
+        new Notification('Mia AI', { body: 'Prova notifica: funziona.' });
+      } else { toast('Notifiche non disponibili qui'); return false; }
+      toast('Notifica di prova inviata');
+      await refreshNotificationPermission();
+      return true;
+    } catch (_) { toast('Prova notifica non riuscita'); return false; }
+  }
+  function bindNotifications() {
+    const prefs = notificationPrefs();
+    const map = { notifyDone: 'done', notifyConfirm: 'confirm', notifyUpdates: 'updates' };
+    Object.entries(map).forEach(([id, key]) => {
+      const el = $('#' + id); if (!el || el.dataset.bound) return; el.dataset.bound = '1'; el.checked = prefs[key] !== false;
+      el.addEventListener('change', async () => {
+        prefs[key] = el.checked;
+        settings.notifications = prefs.done !== false || prefs.confirm !== false;
+        save(LS_SETTINGS, settings); updateSummaries();
+        if (key === 'updates') {
+          const U = nativePlugin('MiaUpdater'); const other = $('#updateAutoCheck');
+          if (U && U.setAutoCheck) {
+            try { const r = await U.setAutoCheck({ enabled: el.checked }); prefs.updates = !!r.autoCheck; el.checked = prefs.updates; if (other) other.checked = prefs.updates; save(LS_SETTINGS, settings); }
+            catch (_) { prefs.updates = !el.checked; el.checked = prefs.updates; if (other) other.checked = prefs.updates; save(LS_SETTINGS, settings); toast('Non sono riuscita a cambiare l\'avviso aggiornamenti'); return; }
+          } else if (other) other.checked = el.checked;
+        }
+        toast(el.checked ? 'Notifica accesa' : 'Notifica spenta');
+      });
+    });
+    const allow = $('#notificationAllow');
+    if (allow && !allow.dataset.bound) { allow.dataset.bound = '1'; allow.addEventListener('click', async () => {
+      const native = nativePlugin('LocalNotifications');
+      try {
+        if (native && native.requestPermissions) await native.requestPermissions();
+        else if (typeof Notification !== 'undefined') await Notification.requestPermission();
+      } catch (_) {}
+      await refreshNotificationPermission();
+    }); }
+    const test = $('#notificationTest');
+    if (test && !test.dataset.bound) { test.dataset.bound = '1'; test.addEventListener('click', sendTestNotification); }
+    refreshNotificationPermission();
+  }
+
   /** Aggiornamenti automatici (solo app Android, plugin MiaUpdater): voce in
    * Sincronizzazione e dati, sotto la versione. Non tocca chat, chiavi o
    * backup; nella versione web resta disattivata con la spiegazione. */
   async function bindUpdater() {
     const btn = $('#checkUpdates');
     const chk = $('#updateAutoCheck');
+    const notifyChk = $('#notifyUpdates');
     const hint = $('#updateHint');
     if (!btn || !chk || !hint) return;
     const U = nativePlugin('MiaUpdater');
     if (!U || !U.getState) {
       btn.disabled = true;
       chk.disabled = true;
+      if (notifyChk) notifyChk.disabled = true;
       hint.textContent = "Aggiornamenti automatici: solo nell'app Android. Nella versione web ricarica la pagina per avere l'ultima versione.";
       return;
     }
     try {
       const s = await U.getState();
       chk.checked = s.autoCheck !== false;
+      notificationPrefs().updates = chk.checked; if (notifyChk) notifyChk.checked = chk.checked; save(LS_SETTINGS, settings); updateSummaries();
       hint.textContent = 'Versione installata ' + s.versionName + ' (build ' + s.versionCode + '). '
         + 'Controllo automatico ogni 12 ore: avviso una volta per nuova versione, '
         + 'installazione solo con il tuo OK. Chat, chiavi, backup e modelli offline scaricati restano.';
     } catch (_) {
       btn.disabled = true;
       chk.disabled = true;
+      if (notifyChk) notifyChk.disabled = true;
       hint.textContent = 'Aggiornamenti automatici non disponibili in questa versione.';
       return;
     }
@@ -109,9 +195,11 @@
       try {
         const r = await U.setAutoCheck({ enabled: chk.checked });
         chk.checked = !!r.autoCheck;
+        notificationPrefs().updates = chk.checked; if (notifyChk) notifyChk.checked = chk.checked; save(LS_SETTINGS, settings); updateSummaries();
         toast(chk.checked ? 'Avvisi aggiornamenti accesi' : 'Avvisi aggiornamenti spenti');
       } catch (_) {
         chk.checked = !chk.checked;
+        notificationPrefs().updates = chk.checked; if (notifyChk) notifyChk.checked = chk.checked; save(LS_SETTINGS, settings); updateSummaries();
         toast('Non sono riuscita a cambiare l\'avviso aggiornamenti');
       }
     });
@@ -339,7 +427,7 @@
     renderLessons();
     renderStatus();
     $('#autoResume').checked = settings.autoResume !== false;
-    $('#notifications').checked = settings.notifications !== false;
+    { const np = notificationPrefs(); if ($('#notifyDone')) $('#notifyDone').checked = np.done !== false; if ($('#notifyConfirm')) $('#notifyConfirm').checked = np.confirm !== false; if ($('#notifyUpdates')) $('#notifyUpdates').checked = np.updates !== false; refreshNotificationPermission(); }
     renderFallbacks();
     $('#githubWorkBranch').value = settings.githubWorkBranch || 'mia-lavoro';
     $('#nvidiaImageModel').value = settings.nvidiaImageModel || 'flux.1-schnell';
@@ -400,7 +488,7 @@
     settings.githubNewChatRepo = $('#githubNewChatRepo').checked;
     if (speedWas !== settings.showSpeed) setTimeout(renderMessages, 0); // l'etichetta sotto i messaggi cambia subito
     settings.autoResume = $('#autoResume').checked;
-    settings.notifications = $('#notifications').checked;
+    { const np = notificationPrefs(); if ($('#notifyDone')) np.done = $('#notifyDone').checked; if ($('#notifyConfirm')) np.confirm = $('#notifyConfirm').checked; if ($('#notifyUpdates')) np.updates = $('#notifyUpdates').checked; settings.notifications = np.done !== false || np.confirm !== false; }
     settings.githubWorkBranch = $('#githubWorkBranch').value.trim() || 'mia-lavoro';
     settings.nvidiaImageModel = $('#nvidiaImageModel').value || 'flux.1-schnell';
     settings.searchProvider = $('#searchProvider').value;
@@ -1012,6 +1100,6 @@
     btn.disabled = false;
   }
 
-    return { renderErrorLog, proposeLesson, clearErrorLog, renderLessons, approveLesson, deleteLesson, testKeys, restoreSections, showVersion, bindUpdater, bindFallbacks, openPicker, closePicker, editMessage, openDrawer, closeDrawer, fillProviderFields, openSettings, saveProviderFields, closeSettings, syncSearchFields, renderMcpList, renderModelResults, loadModels, exportChats, cleanConversation, importChats, exportBackup, importBackup, renderStatus };
+    return { renderErrorLog, proposeLesson, clearErrorLog, renderLessons, approveLesson, deleteLesson, testKeys, restoreSections, showVersion, bindUpdater, bindNotifications, bindFallbacks, openPicker, closePicker, editMessage, openDrawer, closeDrawer, fillProviderFields, openSettings, saveProviderFields, closeSettings, syncSearchFields, renderMcpList, renderModelResults, loadModels, exportChats, cleanConversation, importChats, exportBackup, importBackup, renderStatus };
   };
 })(window);

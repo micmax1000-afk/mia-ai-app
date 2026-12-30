@@ -40,8 +40,10 @@
   // Android: plugin LocalNotifications; web: Notification API solo se il permesso
   // è già stato concesso. In ogni altro caso silenzio: mai bloccare il lavoro.
   let notifySeq = 0;
-  async function notifyUser(title, body) {
-    if (settings.notifications === false) return;
+  async function notifyUser(title, body, type) {
+    const prefs = settings.notificationPrefs || {};
+    if (type && prefs[type] === false) return;
+    if (!type && settings.notifications === false) return;
     try {
       const native = nativePlugin('LocalNotifications');
       if (native && native.schedule) {

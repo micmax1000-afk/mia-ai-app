@@ -678,4 +678,19 @@ module.exports = {
     /generico ruoli forgiati neutralizzati = true/,
     /^ERRORS \[\]/m
   ],
+  '74-notifiche-offline.js': [
+    /notifica conferma inviata = true/,
+    /lavoro finito spento non invia = true/,
+    /permesso mostrato = Permesso Android: concesso\./,
+    /interruttori iniziali done\/confirm\/updates = false true true/,
+    /toggle salvato subito = true/,
+    /prova notifica inviata = true/,
+    /updater coerente = auto:false \| altro interruttore = false \| preferenza = true/,
+    /screenshot notifiche = true/,
+    /elenco offline\/internet = true/,
+    /ricerca documenti locale = true/,
+    /documenti e PDF testo nel prompt offline = true/,
+    /^ERRORS \[\]/m
+  ],
+
 };

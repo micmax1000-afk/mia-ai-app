@@ -1034,3 +1034,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .offline-info-list dd{margin:0;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
 @media (min-width:640px){.offline-manager{align-items:center}.offline-manager-card{height:min(92dvh,900px);border:1px solid var(--border);border-radius:24px}}
 @media (max-width:360px){.offline-mark{width:46px;height:46px;border-radius:15px}.offline-card{padding:13px}.offline-info-list{grid-template-columns:1fr;gap:2px}.offline-info-list dd{margin-bottom:8px}}
+
+/* Gestione notifiche e funzioni offline */
+.notify-box{border:1px solid var(--border);border-radius:16px;padding:12px;background:var(--surface-2)}
+.notify-actions{flex-wrap:wrap}
+.notify-actions .btn{flex:1 1 140px;min-height:44px}
+#sec-notifications .check-field small{color:var(--muted)}
+.offline-functions{margin-top:18px;border:1px solid var(--border);border-radius:18px;padding:14px;background:var(--surface-2)}
+.offline-functions h3{margin:0 0 10px;font-size:17px}
+.offline-functions-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.offline-functions h4{margin:0 0 6px;font-size:14px}
+.offline-functions ul{margin:0;padding-left:18px;color:var(--muted);font-size:13.5px;line-height:1.45}
+@media (max-width:520px){.offline-functions-grid{grid-template-columns:1fr}}

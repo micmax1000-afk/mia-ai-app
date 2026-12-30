@@ -249,15 +249,38 @@
         <span>Tieni lo schermo acceso mentre Mia lavora</span>
       </label>
       <label class="field check-field">
-        <input type="checkbox" id="notifications">
-        <span>Notificami quando un lavoro lungo finisce o aspetta una conferma</span>
-      </label>
-      <label class="field check-field">
         <input type="checkbox" id="autoResume">
         <span>Riprendi da sola un lavoro interrotto (connessione caduta o app chiusa)</span>
       </label>
 
 
+</div>
+</details>
+<details class="set-sec" id="sec-notifications">
+<summary><span class="set-title">Notifiche</span><small class="set-sum" data-sum="notifications"></small></summary>
+<div class="set-body">
+      <div class="field notify-box">
+        <span>Permesso notifiche</span>
+        <p class="hint" id="notificationPermission">Controllo il permesso…</p>
+        <div class="row notify-actions">
+          <button type="button" class="btn ghost" id="notificationAllow">Consenti notifiche</button>
+          <button type="button" class="btn ghost" id="notificationTest">Prova notifica</button>
+        </div>
+        <small class="hint">Se Android le ha bloccate: Impostazioni del telefono → App → Mia AI → Notifiche. Nella versione web funzionano solo se il browser ha già dato il permesso.</small>
+      </div>
+      <label class="field check-field">
+        <input type="checkbox" id="notifyDone">
+        <span><b>Lavoro finito o errore</b><br><small>Quando una risposta lunga è pronta o Mia si ferma.</small></span>
+      </label>
+      <label class="field check-field">
+        <input type="checkbox" id="notifyConfirm">
+        <span><b>Conferma in attesa</b><br><small>Quando Mia aspetta il tuo OK per modificare qualcosa.</small></span>
+      </label>
+      <label class="field check-field">
+        <input type="checkbox" id="notifyUpdates">
+        <span><b>Aggiornamenti disponibili</b><br><small>Una volta per nuova versione, controllo ogni 12 ore. Solo app Android.</small></span>
+      </label>
+      <small class="hint">Le scelte si salvano subito. La notifica di avanzamento mentre scarichi un modello offline è di Android e non si spegne da qui.</small>
 </div>
 </details>
 <details class="set-sec" id="sec-gh">
@@ -542,7 +565,28 @@
           <button type="submit" class="btn full" id="addCustomModel">Aggiungi modello</button>
         </form>
       </section>
-      <p class="hint">Con un modello offline gli strumenti GitHub, web e MCP restano spenti: sul telefono fa chat e Robottino. I modelli scaricati restano solo su questo telefono.</p>
+      <section class="offline-functions" aria-labelledby="offlineFunctionsTitle">
+        <h3 id="offlineFunctionsTitle">Cosa funziona senza internet</h3>
+        <div class="offline-functions-grid">
+          <div><h4>Funziona offline</h4><ul>
+            <li>Chat con il modello scaricato</li>
+            <li>Robottino Normale e Gioco Tamagotchi</li>
+            <li>Memoria, personaggi e istruzioni ricetta</li>
+            <li>Documenti locali pertinenti, con fonte</li>
+            <li>Allegati di testo e PDF con testo estratto</li>
+            <li>Backup, esportazione e chat salvate</li>
+          </ul></div>
+          <div><h4>Serve internet</h4><ul>
+            <li>Strumenti GitHub, web, MCP e Bridge</li>
+            <li>Ricerca web e dati aggiornati</li>
+            <li>Modelli cloud, ripiego e secondo parere cloud</li>
+            <li>Scaricare modelli e aggiornamenti app</li>
+            <li>Sincronizzazione chat</li>
+            <li>Foto, scansioni e creazione immagini</li>
+          </ul></div>
+        </div>
+        <p class="hint">Microfono e voce dipendono da Android: la sintesi vocale di solito è locale, il riconoscimento può chiedere internet. I modelli scaricati restano solo su questo telefono e non stanno nel backup.</p>
+      </section>
     </div>
   </div>
 </div>

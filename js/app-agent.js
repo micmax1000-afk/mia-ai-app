@@ -46,7 +46,7 @@
         $(q).classList.remove('bad');
       });
       confirmResolve = resolve;
-      if (document.hidden) notifyUser('Mia AI aspetta una conferma', d.title || 'Un lavoro chiede il tuo ok');
+      if (document.hidden) notifyUser('Mia AI aspetta una conferma', d.title || 'Un lavoro chiede il tuo ok', 'confirm');
       $('#toast').hidden = true; // i messaggi temporanei non devono coprire il riquadro di conferma
       $('#confirm').hidden = false;
     });
@@ -1260,7 +1260,7 @@
       // Notifica solo se l'utente non sta guardando o il lavoro è durato a lungo
       if (!c.stopped && (document.hidden || Date.now() - tRun >= 30000))
         notifyUser(lastM && lastM.error ? 'Mia AI si è fermata con un errore' : 'Mia AI ha finito il lavoro',
-          (c.title || 'Chat') + (lastM && lastM.error ? ': controlla la risposta in app' : ': la risposta è pronta in app'));
+          (c.title || 'Chat') + (lastM && lastM.error ? ': controlla la risposta in app' : ': la risposta è pronta in app'), 'done');
     }
   }
 

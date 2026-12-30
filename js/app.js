@@ -37,7 +37,8 @@
     showSpeed: true, // mostra il tempo di ogni risposta sotto il messaggio
     speedStats: {}, // { 'provider|modello': { n, ms, words, first, sn } } — velocità misurate
     autoResume: true, // riprende da sola dopo una connessione caduta o un'app chiusa durante un lavoro
-    notifications: true, // notifica quando un lavoro lungo finisce o aspetta una conferma
+    notifications: true, // compatibilità vecchia preferenza generale
+    notificationPrefs: { done: true, confirm: true, updates: true }, // tipi: lavoro finito/errore, conferma, aggiornamenti
     autoFallback: true, // se il modello è occupato, prova da solo gli altri dell'elenco
     toolPreset: 'tutti', // preset strumenti: tutti | lettura | github | file
     errorLog: [], // registro locale degli errori dell'agente [{tool, error, count, last}]
@@ -104,6 +105,8 @@
   if (!settings.usageStats || typeof settings.usageStats !== 'object') settings.usageStats = {};
   if (!settings.speedStats || typeof settings.speedStats !== 'object' || Array.isArray(settings.speedStats)) settings.speedStats = {};
   if (!Array.isArray(settings.mcpServers)) settings.mcpServers = [];
+  if (!settings.notificationPrefs || typeof settings.notificationPrefs !== 'object') settings.notificationPrefs = { done: settings.notifications !== false, confirm: settings.notifications !== false, updates: true };
+  ['done','confirm','updates'].forEach((k) => { if (typeof settings.notificationPrefs[k] !== 'boolean') settings.notificationPrefs[k] = true; });
   if (!settings.lessons || typeof settings.lessons !== 'object' || Array.isArray(settings.lessons)) settings.lessons = {};
   if (settings.searchProvider === 'brave') settings.searchProvider = 'gemini'; // Brave Search non è più tra le scelte
   if (typeof settings.githubRepo !== 'string') settings.githubRepo = '';
@@ -445,7 +448,7 @@
   // ─── Impostazioni: js/app-settings.js ───
   if (window.MiaOffline) window.MiaOffline.init({ settings, profile, selectModel, closePicker: () => closePicker(), openPicker: () => openPicker('switch'), toast });
   let pickerMode = 'switch'; // 'switch' = cambia modello attivo, 'retry' = rigenera l'ultima risposta
-  const { restoreSections, showVersion, bindUpdater, bindFallbacks, openPicker, closePicker, editMessage,
+  const { restoreSections, showVersion, bindUpdater, bindNotifications, bindFallbacks, openPicker, closePicker, editMessage,
     openDrawer, closeDrawer: closeDrawerImpl, fillProviderFields, openSettings: openSettingsImpl, saveProviderFields,
     closeSettings: closeSettingsImpl, syncSearchFields, renderMcpList, renderModelResults, loadModels, testKeys, renderErrorLog, proposeLesson, clearErrorLog,
     exportChats, cleanConversation: cleanConversationImpl, importChats, exportBackup, importBackup, approveLesson, deleteLesson } = window.MiaAppSettings({
@@ -594,7 +597,7 @@
     function renderToolsSheet() {
       const offline = settings.provider === 'offline';
       $('#toolsStatus').textContent = offline
-        ? 'Modello offline attivo: strumenti GitHub, web e MCP spenti. Qwen3 fa solo chat sul telefono.'
+        ? 'Modello offline attivo: strumenti GitHub, web e MCP spenti. Chat, Robottino, memoria e documenti locali sul telefono.'
         : (settings.agentEnabled ? 'Modalità agente attiva. Scegli quali strumenti Mia può usare.' : 'Modalità agente spenta: scegli un preset per attivarla.');
       $('#toolsBadge').textContent = settings.provider === 'offline' || !settings.agentEnabled ? '0' : ({ tutti: '5', lettura: '2', github: '3', file: '3' }[settings.toolPreset || 'tutti'] || '3');
       document.querySelectorAll('[data-tool-preset]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.toolPreset === (settings.toolPreset || 'tutti'))));
@@ -623,7 +626,7 @@
       settings.agentEnabled = settings.provider !== 'offline';
       save(LS_SETTINGS, settings);
       renderToolsSheet();
-      toast(settings.provider === 'offline' ? 'Preset salvato: con Qwen3 offline gli strumenti restano spenti' : 'Strumenti: ' + b.querySelector('b').textContent);
+      toast(settings.provider === 'offline' ? 'Preset salvato: con il modello offline gli strumenti restano spenti' : 'Strumenti: ' + b.querySelector('b').textContent);
     });
     $('#closeSettings').addEventListener('click', closeSettings);
 
@@ -740,6 +743,7 @@
     bindRepoUsage();
     restoreSections();
     showVersion();
+    bindNotifications();
     bindUpdater();
     $('#speedReset').addEventListener('click', () => {
       settings.speedStats = {};
