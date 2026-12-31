@@ -83,7 +83,7 @@
       hint: 'Token da huggingface.co/settings/tokens (inizia con «hf_»): se è «fine-grained» deve avere il permesso «Make calls to Inference Providers». Poi premi «Carica modelli» e scegli un modello dall\'elenco: il nome va scritto esatto (per esempio «Qwen/Qwen2.5-72B-Instruct»). I crediti gratuiti mensili sono limitati e alcuni provider sono a pagamento.'
     },
     offline: {
-      label: 'Qwen3 offline (sul telefono)',
+      label: 'Modelli offline (sul telefono)',
       short: 'Offline',
       type: 'offline',
       baseUrl: '',

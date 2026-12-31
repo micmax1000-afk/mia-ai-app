@@ -12,7 +12,7 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
   await page.addInitScript(() => {
     localStorage.setItem('miaai_v1_settings', JSON.stringify({provider:'gemini',profiles:{gemini:{apiKey:'k',model:'gemini-3.6-flash'}},agentEnabled:true,toolPreset:'tutti',autoFallback:false,favorites:[{provider:'gemini',model:'gemini-3.6-flash'}],theme:'dark',temperature:0.7}));
     const listeners = {};
-    const state = { downloaded: {}, downloads: [], chats: [], deleted: [], notifRequests: 0, partial: {}, attempts: {} };
+    const state = { downloaded: {}, downloads: [], chats: [], deleted: [], notifRequests: 0, partial: {}, attempts: {}, loaded: null, starts: [], stops: [] };
     // Permesso notifiche negato: il download deve partire lo stesso con avviso.
     window.Capacitor = { Plugins: { LocalNotifications: {
       checkPermissions: async () => ({ display: 'prompt' }),
@@ -36,6 +36,10 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
         return { checksumOk:true };
       },
       cancelDownload: async () => {},
+      startModel: async (o) => { state.starts.push(o.id); await new Promise(r=>setTimeout(r,60)); state.loaded=o.id; return {}; },
+      stopModel: async (o) => { state.stops.push(o.id); if(state.loaded===o.id) state.loaded=null; return {}; },
+      loadedModels: async () => state.loaded ? [state.loaded] : [],
+      loadedId: () => state.loaded,
       deleteModel: async (o) => { delete state.downloaded[o.id]; delete state.partial[o.id]; state.deleted.push(o.id); },
       chat: async (o) => {
         state.chats.push(o);
@@ -69,7 +73,9 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
     '| permesso notifiche chiesto =', await page.evaluate(()=>window.__offlineState.notifRequests >= 1));
   await page.click('[data-offline-id="qwen3-1.7b-q4_k_m"][data-offline-act="download"]'); await page.waitForTimeout(500);
   console.log('download ok pronto =', await page.evaluate(()=>window.MiaOffline.isReady('qwen3-1.7b-q4_k_m')),
-    '| usa visibile =', await page.evaluate(()=>!!document.querySelector('[data-offline-act="use"]')));
+    '| avvia visibile =', await page.evaluate(()=>!!document.querySelector('[data-offline-act="start"]')));
+  await page.click('[data-offline-act="start"]'); await page.waitForTimeout(300);
+  console.log('avviato in memoria =', await page.evaluate(()=>document.querySelector('#offlineManager').textContent.includes('Avviato in memoria') && !!document.querySelector('[data-offline-act="use"]')));
   await page.click('[data-offline-act="use"]'); await page.waitForTimeout(200);
   console.log('offline selezionato =', await page.evaluate(()=>document.querySelector('#modelHint').textContent + ' / ' + document.querySelector('#modelSub').textContent));
   await page.fill('#input','Ciao, funziono senza internet?');
@@ -111,7 +117,7 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
     try { await window.MiaOffline.chat({model:'qwen3-1.7b-q4_k_m',systemPrompt:'',temperature:0.7},[{role:'user',content:'Ciao'}],()=>{}); }
     catch(e){ err2=e.message; }
     pl.chat=orig; delete window.__miaOfflineFirstTokenMs;
-    return [shown.some(t=>/Carico Qwen3 1\.7B.* [1-9] s/.test(t)), err.includes('non ha iniziato a rispondere'), err2.includes('native boom 42')].join(',');
+    return [shown.some(t=>/Genero la risposta con Qwen3 1\.7B già avviato in memoria.* [1-9] s/.test(t)), err.includes('non ha iniziato a rispondere'), err2.includes('native boom 42')].join(',');
   }));
 
   // Errore offline con parole «timeout/network»: UN tentativo, un errore vero, indicatore mai salvato.
@@ -126,7 +132,7 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
     const msgs=convs.flatMap(c=>c.messages||[]);
     return [window.__offlineState.failCalls===1,
       msgs.filter(m=>m.error).length===1,
-      !msgs.some(m=>/^Carico .+ sul telefono e genero la risposta/.test(String(m.content||''))),
+      !msgs.some(m=>/^(Carico .+ (sul telefono|nella memoria) e genero la risposta|Genero la risposta con .+ già avviato in memoria)/.test(String(m.content||''))),
       msgs.filter(m=>m.role==='user' && String(m.content).includes('cena veloce')).length===1,
       !document.body.textContent.includes('Connessione interrotta'),
       !document.body.textContent.includes('rete mobile debole'),

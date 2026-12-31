@@ -807,7 +807,7 @@
 
   /** Cronologia da inviare al modello (non inizia mai con risultati di strumenti orfani). */
   function buildHistory(c) {
-    const all = c.messages.filter((m) => !m.error && !(m.role === 'assistant' && /^Carico .+ sul telefono e genero la risposta/.test(String(m.content || '')))); // indicatore offline: mai nella cronologia
+    const all = c.messages.filter((m) => !m.error && !(m.role === 'assistant' && /^(Carico .+ (sul telefono|nella memoria) e genero la risposta|Genero la risposta con .+ già avviato in memoria)/.test(String(m.content || '')))); // indicatore offline: mai nella cronologia
     // le richieste dell'utente non devono uscire dal contesto nei lavori lunghi con molti strumenti: se scrive solo «continua»,
     // la richiesta vera è quella prima (altrimenti il modello non sa cosa deve fare). Si tengono le ultime 3 richieste e
     // l'ultima «vera» richiesta (almeno 40 caratteri).
@@ -1012,7 +1012,7 @@
               history,
               (full) => {
                 // indicatore di caricamento offline: solo a schermo, mai salvato come risposta
-                const indicator = /^Carico .+ sul telefono e genero la risposta/.test(String(full || ''));
+                const indicator = /^(Carico .+ (sul telefono|nella memoria) e genero la risposta|Genero la risposta con .+ già avviato in memoria)/.test(String(full || ''));
                 partial = indicator ? '' : streamPrefix + full;
                 if (full && full.trim()) {
                   if (!timing.first) timing.first = Date.now() - timing.t0;

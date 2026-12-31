@@ -609,9 +609,10 @@ module.exports = {
     /strumenti aperti = true \| preset = 4/,
     /preset lettura salvato = lettura/,
     /offline nel selettore = true/,
-    /gestore aperto = true \| categorie = Consigliati:2,Leggeri:1,Più bravi:1,Personalizzati:0 \| pulsante dimensione = Scarica · 1,28 GB/,
+    /gestore aperto = true \| categorie = Consigliati:2,Leggeri:1,Più bravi:1,Da provare in italiano:4,Personalizzati:0 \| pulsante dimensione = Scarica · 1,28 GB/,
     /checksum errato dichiarato = true \| modello non pronto = true \| permesso notifiche chiesto = true/,
-    /download ok pronto = true \| usa visibile = true/,
+    /download ok pronto = true \| avvia visibile = true/,
+    /avviato in memoria = true/,
     /offline selezionato = Qwen3 1\.7B \/ Sul telefono · senza internet/,
     /chat offline risposta intera = true \| contesto = 1536 \| no_think = true/,
     /prompt anti-loop = true,true,true,true,true,true,true,true,true,true,true/,
@@ -619,7 +620,7 @@ module.exports = {
     /errore offline singolo = true,true,true,true,true,true,true/,
     /strumenti spenti offline = true \| badge = 0/,
     /modello eliminato = true/,
-    /catalogo modelli = 4 \| gemma nel selettore = true \| qwen2\.5 nel selettore = true/,
+    /catalogo modelli = 8 \| gemma nel selettore = true \| qwen2\.5 nel selettore = true/,
     /interruzione conserva parziale = true \| pulsante riprendi = true/,
     /ripresa completata = true/,
         /info modello = true/,
@@ -693,4 +694,29 @@ module.exports = {
     /^ERRORS \[\]/m
   ],
 
+  '75-avvia-modello.js': [
+    /pulsante avvia = Avvia modello/,
+    /caricamento visibile = true \| secondi avanzano = [1-9] s/,
+    /avviato in memoria = true \| usa in chat = true \| ferma = true \| scelto = offline/,
+    /chat già avviato genera = true/,
+    /fermato = true/,
+    /chat non avviato carica = true/,
+    /cambio scarica precedente = true/,
+    /errore avvio semplice = true/,
+    /overflow = false/,
+    /^ERRORS \[\]/m
+  ],
+  '76-lfm-minicpm.js': [
+    /catalogo = 8 \| categorie = Consigliati:2,Leggeri:1,Più bravi:1,Da provare in italiano:4,Personalizzati:0 \| gemma consigliato = true/,
+    /schede oneste = true/,
+    /screenshot categoria = true/,
+    /prompt stop sampler = true,true,true,true,true,true,true,true,true,true/,
+    /lfm avviato = true/,
+    /lfm fermato = true/,
+    /errore motore avvio = true/,
+    /errore motore chat = true/,
+    /info minicpm = true/,
+    /overflow = false/,
+    /^ERRORS \[\]/m
+  ]
 };

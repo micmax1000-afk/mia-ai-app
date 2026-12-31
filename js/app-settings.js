@@ -710,7 +710,7 @@
     if (typeof c.repo === 'string' && /^[\w.-]+\/[\w.-]+$/.test(c.repo)) out.repo = c.repo; // il repository della chat
     for (const m of c.messages.slice(0, 2000)) {
       if (!m || typeof m !== 'object' || !['user', 'assistant', 'tool'].includes(m.role)) continue;
-      if (m.role === 'assistant' && /^Carico .+ sul telefono e genero la risposta/.test(String(m.content || ''))) continue; // indicatore transitorio, mai in backup/sync/import
+      if (m.role === 'assistant' && /^(Carico .+ (sul telefono|nella memoria) e genero la risposta|Genero la risposta con .+ già avviato in memoria)/.test(String(m.content || ''))) continue; // indicatore transitorio, mai in backup/sync/import
       const n = { role: m.role, content: str(m.content, 300000) };
       if (m.error) n.error = true;
       if (m.appGate) n.appGate = true;

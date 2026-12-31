@@ -13,13 +13,13 @@
       id: 'qwen3-1.7b-q4_k_m', name: 'Qwen3 1.7B', quant: 'Q4_K_M',
       bytes: 1282439264, sizeLabel: '1,28 GB', minRamGb: 6, context: 1536,
       url: 'https://huggingface.co/ggml-org/Qwen3-1.7B-GGUF/resolve/daeb8e2d528a760970442092f6bf1e55c3b659eb/Qwen3-1.7B-Q4_K_M.gguf', sha256: 'd2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5',
-      template: 'chatml', think: true, license: 'Apache 2.0', note: 'Consigliato se il telefono ha almeno 6 GB di RAM: italiano migliore, chat e Robottino senza internet.'
+      template: 'chatml', think: true, noThink: true, license: 'Apache 2.0', note: 'Se il telefono ha almeno 6 GB di RAM: italiano migliore, chat e Robottino senza internet.'
     },
     {
       id: 'qwen3-0.6b-q4_k_m', name: 'Qwen3 0.6B', quant: 'Q4_K_M',
       bytes: 396705472, sizeLabel: '397 MB', minRamGb: 4, context: 2048,
       url: 'https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/50968a4468ef4233ed78cd7c3de230dd1d61a56b/Qwen3-0.6B-Q4_K_M.gguf', sha256: 'ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a',
-      template: 'chatml', think: true, license: 'Apache 2.0', note: 'Il più leggero e veloce da scaricare: risposte più semplici, meno RAM e meno calore.'
+      template: 'chatml', think: true, noThink: true, license: 'Apache 2.0', note: 'Il più leggero e veloce da scaricare: risposte più semplici, meno RAM e meno calore.'
     },
     {
       id: 'gemma3-1b-it-q4_k_m', name: 'Gemma 3 1B', quant: 'Q4_K_M',
@@ -34,18 +34,58 @@
       url: 'https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/91cad51170dc346986eccefdc2dd33a9da36ead9/qwen2.5-1.5b-instruct-q4_k_m.gguf', sha256: '6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e',
       template: 'chatml', think: false, license: 'Apache 2.0',
       note: 'Generazione precedente Qwen, molto stabile: buon italiano, più lento del piccolo.'
+    },
+    {
+      id: 'lfm2.5-1.2b-instruct-q4_k_m', name: 'LFM2.5 1.2B Instruct', quant: 'Q4_K_M',
+      bytes: 730895168, sizeLabel: '731 MB', minRamGb: 4, context: 2048,
+      url: 'https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/resolve/8ed288026e23958ad9dfa92d53ed773a8eee7125/LFM2.5-1.2B-Instruct-Q4_K_M.gguf', sha256: 'b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5',
+      template: 'lfm', think: false, license: 'LFM Open License v1.0', arch: 'lfm2', engineWarning: true,
+      sampler: { temperature: 0.1, topP: 0.95, topK: 50, repeatPenalty: 1.05, repeatLastN: 128 },
+      note: 'Italiano non dichiarato da LiquidAI, ma visto rispondere bene in italiano su OfflineGPT: da provare in Mia.'
+    },
+    {
+      id: 'lfm2.5-350m-q4_k_m', name: 'LFM2.5 350M', quant: 'Q4_K_M',
+      bytes: 229312224, sizeLabel: '229 MB', minRamGb: 3, context: 2048,
+      url: 'https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/657e078c94084481950a2d555a941481f715536b/LFM2.5-350M-Q4_K_M.gguf', sha256: '7e6f72643caafc9a68256686638c4d7916f2cec76d1df478d4c3ddcd95a6aed4',
+      template: 'lfm', think: false, license: 'LFM Open License v1.0', arch: 'lfm2', engineWarning: true,
+      sampler: { temperature: 0.1, topP: 0.95, topK: 50, repeatPenalty: 1.05, repeatLastN: 128 },
+      note: 'Mini veloce per risposte semplici: italiano non dichiarato, tutto da provare.'
+    },
+    {
+      id: 'minicpm5-1b-q4_k_m', name: 'MiniCPM5 1B', quant: 'Q4_K_M',
+      bytes: 688065920, sizeLabel: '688 MB', minRamGb: 4, context: 2048,
+      url: 'https://huggingface.co/openbmb/MiniCPM5-1B-GGUF/resolve/3d55fac80935ae6456986ad2384b5cbcc4d6c948/MiniCPM5-1B-Q4_K_M.gguf', sha256: '81b64d05a23b17b34c475f42b3e72fbde62d4b92cc34541f7a8031d0752deafa',
+      template: 'minicpm', think: true, noThink: false, license: 'Apache 2.0', arch: 'llama', engineWarning: true,
+      sampler: { temperature: 0.7, topP: 0.95, topK: 40, repeatPenalty: 1.1, repeatLastN: 128 },
+      note: 'Inglese e cinese dichiarati da OpenBMB: italiano da provare, ragionamento spento in Mia.'
+    },
+    {
+      id: 'minicpm4-0.5b-qat-int4-q4_0', name: 'MiniCPM4 0.5B', quant: 'Q4_0',
+      // Byte esatti non leggibili dalla scheda ufficiale: non inventati.
+      // Il pulsante mostra 265 MB, il totale reale arriva dal download e
+      // l'integrità è controllata con SHA-256.
+      bytes: 0, sizeLabel: '265 MB', minRamGb: 3, context: 2048,
+      url: 'https://huggingface.co/openbmb/MiniCPM4-0.5B-QAT-Int4-GGUF/resolve/4d70679dbea99c0dfa7bef0c6fa1bffc25997246/MiniCPM4-0.5B-QAT-Int4_gptq_aware_q4_0.gguf', sha256: 'fa4ad3f448355578ce5e4021204be319e5a3cb665fb173607f92bc139c96a290',
+      template: 'minicpm', think: false, license: 'Apache 2.0', arch: 'minicpm', engineWarning: true,
+      sampler: { temperature: 0.7, topP: 0.7, topK: 40, repeatPenalty: 1.1, repeatLastN: 128 },
+      note: 'Mini ufficiale OpenBMB Q4_0: cinese e inglese dichiarati, italiano da provare.'
     }
   ];
   const META = {
     'qwen3-0.6b-q4_k_m': { category: 'Consigliati', desc: 'Il più veloce da scaricare e usare: italiano semplice, poco calore.', source: 'Hugging Face · unsloth', abilities: 'Chat brevi, idee, traduzioni semplici e Robottino.', limits: 'Risposte più semplici e a volte imprecise: non è un modello cloud.' },
     'qwen3-1.7b-q4_k_m': { category: 'Consigliati', desc: 'Italiano migliore della serie leggera, se la RAM basta.', source: 'Hugging Face · ggml-org', abilities: 'Chat, riassunti, traduzioni e Robottino senza internet.', limits: 'Più lento e caldo del piccolo; niente strumenti, web o dati aggiornati.' },
     'gemma3-1b-it-q4_k_m': { category: 'Leggeri', desc: 'Alternativa Google leggera: buon italiano per la dimensione.', source: 'Hugging Face · ggml-org', abilities: 'Chat quotidiana e Robottino con poco spazio occupato.', limits: 'Licenza Google Gemma; risposte brevi, ragionamento limitato.' },
-    'qwen2.5-1.5b-instruct-q4_k_m': { category: 'Più bravi', desc: 'Qwen stabile e preciso, più lento del piccolo.', source: 'Hugging Face · Qwen ufficiale', abilities: 'Chat più curata, riassunti e testi in italiano.', limits: 'Download grande e risposte più lente sul Redmi.' }
+    'qwen2.5-1.5b-instruct-q4_k_m': { category: 'Più bravi', desc: 'Qwen stabile e preciso, più lento del piccolo.', source: 'Hugging Face · Qwen ufficiale', abilities: 'Chat più curata, riassunti e testi in italiano.', limits: 'Download grande e risposte più lente sul Redmi.' },
+    'lfm2.5-1.2b-instruct-q4_k_m': { category: 'Da provare in italiano', desc: 'Visto rispondere bene in italiano su OfflineGPT, anche se LiquidAI non dichiara l’italiano.', source: 'Hugging Face · LiquidAI ufficiale', abilities: 'Chat veloce e Robottino, se il motore Mia lo avvia.', limits: 'Motore da verificare in Mia: può dare errore. Italiano non dichiarato dal produttore.' },
+    'lfm2.5-350m-q4_k_m': { category: 'Da provare in italiano', desc: 'Mini LFM leggerissimo: risposte semplici, italiano non dichiarato.', source: 'Hugging Face · LiquidAI ufficiale', abilities: 'Domande brevi e prove rapide con poco spazio.', limits: 'Motore da verificare in Mia: può dare errore. Modello molto piccolo, qualità limitata.' },
+    'minicpm5-1b-q4_k_m': { category: 'Da provare in italiano', desc: 'OpenBMB dichiara inglese e cinese: l’italiano è da provare.', source: 'Hugging Face · OpenBMB ufficiale', abilities: 'Chat e Robottino con ragionamento spento, se il motore lo avvia.', limits: 'Motore da verificare in Mia: può dare errore o rispondere in inglese/cinese.' },
+    'minicpm4-0.5b-qat-int4-q4_0': { category: 'Da provare in italiano', desc: 'Mini OpenBMB ufficiale Q4_0: cinese e inglese dichiarati, italiano da provare.', source: 'Hugging Face · OpenBMB ufficiale', abilities: 'Prove rapide e domande semplici con poco spazio.', limits: 'Motore da verificare in Mia: può dare errore. Risposte semplici, italiano non dichiarato.' }
   };
   const CATEGORIES = [
     { name: 'Consigliati', hint: 'Da provare per primi sul Redmi.' },
     { name: 'Leggeri', hint: 'Meno spazio, meno calore, risposte più semplici.' },
     { name: 'Più bravi', hint: 'Italiano migliore, download e attesa maggiori.' },
+    { name: 'Da provare in italiano', hint: 'LFM e MiniCPM da confrontare con Gemma: italiano e motore da verificare sul Redmi.' },
     { name: 'Personalizzati', hint: 'Modelli GGUF aggiunti da te con un link.' }
   ];
   let api = null;
@@ -53,6 +93,13 @@
   let downloading = null;
   let progress = {};
   let lastError = {};
+  // Avvio modello in memoria (come OfflineGPT): Dust 0.2.12 ha loadModel/
+  // unloadModel/listLoadedModels veri, ma nessun evento di progresso e
+  // nessun annulla-caricamento: barra indeterminata + secondi, mai una
+  // percentuale inventata.
+  let loadingModel = null; // { id, startedAt }
+  let loadedModelId = null;
+  let loadingTick = null;
 
   const $ = (s) => document.querySelector(s);
   function customModels() {
@@ -88,11 +135,13 @@
   // --- Prompt, stop e anti-loop (bug reale Redmi 2026-12-30: Qwen3 0.6B
   // ripeteva il system prompt con |im_end| visibile). Niente applyTemplate
   // Dust: il prompt si costruisce qui, esatto per famiglia, system una volta.
-  const SPECIAL_TOKENS = ['<|im_end|>', '<|im_start|>', '<|endoftext|>', '<end_of_turn>', '<start_of_turn>', '<|eot_id|>', '<|start_header_id|>', '<|end_header_id|>', '<|begin_of_text|>', '|im_end|', '|im_start|', '|eot_id|'];
+  const SPECIAL_TOKENS = ['<|im_end|>', '<|im_start|>', '<|endoftext|>', '<end_of_turn>', '<start_of_turn>', '<|eot_id|>', '<|start_header_id|>', '<|end_header_id|>', '<|begin_of_text|>', '<|startoftext|>', '<|tool_call_start|>', '<|tool_call_end|>', '<tool_call>', '</tool_call>', '|im_end|', '|im_start|', '|eot_id|'];
   function stopSequencesFor(m) {
     if (m.template === 'gemma') return ['<end_of_turn>', '<start_of_turn>'];
     if (m.template === 'llama') return ['<|eot_id|>', '<|start_header_id|>'];
     if (m.template === 'generico') return ['\nUtente:', '\nIstruzioni:'];
+    if (m.template === 'lfm') return ['<|im_end|>', '<|im_start|>', '<|tool_call_start|>', '<|tool_call_end|>'];
+    if (m.template === 'minicpm') return ['<|im_end|>', '<|im_start|>', '<|endoftext|>', '<tool_call>'];
     return ['<|im_end|>', '<|im_start|>', '<|endoftext|>'];
   }
   // Con parse_special=true (AAR Dust patchato) i marcatori nel prompt
@@ -106,8 +155,8 @@
     return String(text || '')
       .replace(/<\|/g, '<\u200b|')
       .replace(/\|>/g, '|\u200b>')
-      .replace(/<(\/?)(start_of_turn|end_of_turn|think)>/gi, '<$1\u200b$2>')
-      .replace(/\|(im_start|im_end|eot_id|start_header_id|end_header_id|begin_of_text)\|/gi, '|\u200b$1|')
+      .replace(/<(\/?)(start_of_turn|end_of_turn|think|tool_call)>/gi, '<$1\u200b$2>')
+      .replace(/\|(im_start|im_end|eot_id|start_header_id|end_header_id|begin_of_text|startoftext|tool_call_start|tool_call_end)\|/gi, '|\u200b$1|')
       .replace(/^(\s*)(system|user|assistant|model|utente|assistente|istruzioni)(\s*:)/gim, '$1$2\u200b$3');
   }
   function buildPrompt(m, messages) {
@@ -127,8 +176,10 @@
     if (m.template === 'generico') {
       return messages.map((x) => (x.role === 'system' ? 'Istruzioni' : x.role === 'assistant' ? 'Assistente' : 'Utente') + ': ' + neutralizeMarkers(x.content)).join('\n\n') + '\n\nAssistente:';
     }
-    // ChatML (Qwen3/Qwen2.5 e personalizzati ChatML): turno assistant aperto.
-    return messages.map((x) => '<|im_start|>' + x.role + '\n' + neutralizeMarkers(x.content) + '<|im_end|>').join('\n') + '\n<|im_start|>assistant\n';
+    // LFM: ChatML con inizio testo ufficiale. MiniCPM4/5: ChatML da
+    // tokenizer_config OpenBMB. Qwen/personalizzati: ChatML.
+    const prefix = m.template === 'lfm' ? '<|startoftext|>' : '';
+    return prefix + messages.map((x) => '<|im_start|>' + x.role + '\n' + neutralizeMarkers(x.content) + '<|im_end|>').join('\n') + '\n<|im_start|>assistant\n';
   }
   function cleanOutput(raw) {
     let t = String(raw || '');
@@ -150,7 +201,8 @@
     if (chunk.length === 60 && t.split(chunk).length - 1 >= 3) return true;
     return false;
   }
-  function samplerFor(temperature) {
+  function samplerFor(temperature, model) {
+    if (model && model.sampler) return Object.assign({}, model.sampler);
     const t = Number(temperature);
     return { temperature: Number.isFinite(t) && t > 0 ? Math.min(0.85, Math.max(0.55, t)) : 0.7, topP: 0.9, topK: 40, repeatPenalty: 1.15, repeatLastN: 128 };
   }
@@ -285,18 +337,39 @@
         if (dl && dl.deleteFiles) { try { await dl.deleteFiles({ id: o.id }); } catch (_) {} }
         try { await Serve.deleteModel({ modelId: o.id }); } catch (_) {}
       },
-      async chat(o) {
+      async ensureLoaded(o) {
         const m = byId(o.id);
         if (!paths[o.id]) { const inf = await this.info(); if (inf.models[o.id]) paths[o.id] = inf.models[o.id].path; }
         if (!paths[o.id]) throw new Error('model file not found');
-        if (loadedId !== o.id) {
-          if (loadedId) { try { await LLM.unloadModel({ modelId: loadedId }); } catch (_) {} }
-          await LLM.loadModel({ descriptor: descriptor(m, paths[o.id]),
-          // Il motore legge tutto il prompt in una sola volta: se il batch è
-          // più piccolo del prompt, llama.cpp chiude l'app (ggml_abort).
-          config: { contextSize: o.context || 2048, batchSize: o.context || 2048, nGpuLayers: 0 }, priority: 1 });
-          loadedId = o.id;
-        }
+        if (loadedId === o.id) return { alreadyLoaded: true };
+        // Un solo modello in memoria: il precedente viene scaricato davvero
+        // (unloadModel Dust) prima di caricare il nuovo.
+        if (loadedId) { try { await LLM.unloadModel({ modelId: loadedId }); } catch (_) {} loadedId = null; }
+        await LLM.loadModel({ descriptor: descriptor(m, paths[o.id]),
+        // Il motore legge tutto il prompt in una sola volta: se il batch è
+        // più piccolo del prompt, llama.cpp chiude l'app (ggml_abort).
+        config: { contextSize: o.context || 2048, batchSize: o.context || 2048, nGpuLayers: 0 }, priority: 1 });
+        loadedId = o.id;
+        return { alreadyLoaded: false };
+      },
+      async startModel(o) { return this.ensureLoaded(o); },
+      async stopModel(o) {
+        if (loadedId === o.id) { await LLM.unloadModel({ modelId: o.id }); loadedId = null; }
+        return { stopped: true };
+      },
+      async loadedModels() {
+        try {
+          const out = await LLM.listLoadedModels();
+          const ids = (out && out.modelIds) || [];
+          if (ids.length) loadedId = ids[0];
+          else if (loadedId && !ids.includes(loadedId)) loadedId = null;
+          return ids;
+        } catch (_) { return loadedId ? [loadedId] : []; }
+      },
+      loadedId() { return loadedId; },
+      async chat(o) {
+        const m = byId(o.id);
+        await this.ensureLoaded(o);
         const messages = [{ role: 'system', content: o.system }].concat(o.messages || []);
         // NIENTE streaming Dust: crash nativo reale Redmi 2026-12-30
         // (JNI Modified UTF-8 invalido, abort ART) quando i pezzi token
@@ -307,7 +380,7 @@
         // stopSequences con token
         // speciali: la fine turno la gestisce EOS nativo, il filtro JS
         // resta come rete di sicurezza.
-        const sampler = samplerFor(o.temperature);
+        const sampler = samplerFor(o.temperature, m);
         // Il motore non legge i template dei file (Gemma: «Expected 'defined'
         // after 'is'»; Qwen3: «Expected ','»): prompt sempre costruito qui.
         // Qwen3: blocco di ragionamento vuoto = risponde senza «thinking».
@@ -363,16 +436,19 @@
         else if (info && info.models && info.models[m.id]) delete st[m.id];
       });
       saveState(st);
+      if (pl.loadedModels) {
+        const ids = await pl.loadedModels().catch(() => []);
+        loadedModelId = ids && ids.length ? ids[0] : (pl.loadedId ? pl.loadedId() : loadedModelId);
+      } else if (pl.loadedId) loadedModelId = pl.loadedId();
     } catch (_) { info = null; }
     return info;
   }
   function recommended() {
-    const ram = info && Number(info.totalRamGb);
-    if (ram && ram < 6) return MODELS[1].id;
-    return MODELS[0].id;
+    // Gemma 3 1B è il consigliato pratico: già provato sul Redmi.
+    return 'gemma3-1b-it-q4_k_m';
   }
   function sizeText(m, pr) {
-    if (m.bytes) return m.sizeLabel;
+    if (m.bytes || (m.sizeLabel && m.sizeLabel !== 'dimensione sconosciuta')) return m.sizeLabel;
     if (pr && pr.total) return fmtBytes(pr.total);
     const e = info && info.models && info.models[m.id];
     if (e && e.received && isReady(m.id)) return fmtBytes(e.received);
@@ -383,8 +459,9 @@
     if (!el) return;
     const ready = allModels().filter((m) => isReady(m.id));
     const active = api && api.settings.provider === 'offline' ? byId(api.profile('offline').model) : null;
+    const loaded = loadedModelId ? byId(loadedModelId) : null;
     el.textContent = active
-      ? 'In uso: ' + active.name + ' · senza internet. Tocca per scaricare, cambiare o eliminare modelli.'
+      ? 'In uso: ' + active.name + (loaded && loaded.id === active.id ? ' · avviato in memoria' : ' · tocca Avvia modello per caricarlo in memoria') + ' · senza internet.'
       : ready.length
         ? ready.length + (ready.length === 1 ? ' modello pronto' : ' modelli pronti') + ' sul telefono: ' + ready.map((m) => m.name).join(', ') + '.'
         : 'Chat e Robottino senza internet e senza chiave. Il download parte solo se tocchi Scarica.';
@@ -432,8 +509,12 @@
     if (m.quant && !m.custom) badge(m.quant);
     if (m.id === rec) badge('Consigliato per te', 'strong');
     if (m.minRamGb) badge('RAM ' + m.minRamGb + ' GB+');
-    if (active) badge('In uso', 'strong');
-    else if (ready) badge('Pronto');
+    const isLoading = !!(loadingModel && loadingModel.id === m.id);
+    const isLoaded = loadedModelId === m.id;
+    if (isLoading) badge('Caricamento…', 'strong');
+    else if (isLoaded) badge('Avviato in memoria', 'strong');
+    if (active && !isLoaded && !isLoading) badge('Scelto in chat');
+    else if (ready && !isLoaded && !isLoading) badge('Pronto');
     else if (isDownloading) badge('In download');
     else if (partial > 0) badge('Parziale');
     card.appendChild(badges);
@@ -441,6 +522,12 @@
     lic.className = 'offline-license';
     lic.textContent = 'Licenza: ' + (m.license || 'Apache 2.0') + (m.custom && !m.sha256 ? ' · impronta non controllata' : '');
     card.appendChild(lic);
+    if (m.engineWarning && !isLoaded) {
+      const w = document.createElement('p');
+      w.className = 'offline-warning';
+      w.textContent = 'Motore da verificare: può dare errore al primo Avvia modello. Se succede, Gemma resta il consigliato.';
+      card.appendChild(w);
+    }
     if (isDownloading || partial > 0) {
       const pct = total ? Math.min(100, Math.round((pr.received / total) * 100)) : 0;
       const bar = document.createElement('div');
@@ -468,6 +555,23 @@
         card.appendChild(w);
       }
     }
+    if (isLoading) {
+      const bar = document.createElement('div');
+      bar.className = 'offline-progress offline-loading-bar';
+      bar.setAttribute('role', 'progressbar');
+      bar.setAttribute('aria-label', 'Caricamento di ' + m.name + ' in memoria');
+      bar.innerHTML = '<i></i>';
+      const t = document.createElement('p');
+      t.className = 'offline-status offline-loading-status';
+      t.innerHTML = '<span class="offline-spinner" aria-hidden="true"></span> Carico ' + m.name + ' nella memoria… <strong data-loading-seconds>' +
+        Math.max(0, Math.round((Date.now() - loadingModel.startedAt) / 1000)) + ' s</strong><br>Il motore non dice la percentuale e non permette di annullare il caricamento: aspetta qualche secondo.';
+      card.append(bar, t);
+    } else if (isLoaded) {
+      const t = document.createElement('p');
+      t.className = 'offline-status';
+      t.textContent = 'Avviato e pronto in memoria: la prima risposta in chat parte senza ricaricarlo. Ferma modello libera la memoria.';
+      card.appendChild(t);
+    }
     if (lastError[m.id]) {
       const er = document.createElement('p');
       er.className = 'offline-error';
@@ -494,9 +598,19 @@
       if (!pl) b.title = 'Disponibile solo nell’app Android con motore offline';
       if (partial > 0) mk('Elimina parziale', 'delete');
       else if (m.custom) mk('Rimuovi dal catalogo', 'delete');
+    } else if (isLoading) {
+      const b = mk('Caricamento…', 'start', 'offline-primary'); b.disabled = true;
+      const d = mk('Elimina', 'delete'); d.disabled = true;
+    } else if (isLoaded) {
+      mk('Usa in chat', 'use', 'offline-primary');
+      mk('Ferma modello', 'stop');
+      mk('Elimina', 'delete');
     } else {
-      if (!active) mk('Usa', 'use', 'offline-primary');
-      else { const b = mk('In uso', 'use', 'offline-primary'); b.disabled = true; }
+      // Una casa per funzione: «Avvia modello» carica in memoria e sceglie
+      // il modello per chat/Robottino; niente vecchio «Usa» separato.
+      const b = mk('Avvia modello', 'start', 'offline-primary');
+      if (!pl || !pl.startModel) { b.disabled = true; b.title = 'Avvio disponibile solo nell’app Android con motore offline'; }
+      if (loadingModel) b.disabled = true;
       mk('Elimina', 'delete');
     }
     card.appendChild(actions);
@@ -565,7 +679,9 @@
       ['Licenza', m.license || 'Apache 2.0'],
       ['RAM consigliata', m.minRamGb ? 'Almeno ' + m.minRamGb + ' GB' : 'Non dichiarata: modelli sopra circa 2,5 GB sono sconsigliati sul Redmi'],
       ['Contesto', (m.context || 2048) + ' token'],
-      ['Formato chat', m.template === 'gemma' ? 'Gemma' : m.template === 'llama' ? 'Llama' : m.template === 'generico' ? 'Generico' : 'ChatML'],
+      ['Formato chat', m.template === 'gemma' ? 'Gemma' : m.template === 'llama' ? 'Llama' : m.template === 'generico' ? 'Generico' : m.template === 'lfm' ? 'LFM ChatML' : m.template === 'minicpm' ? 'MiniCPM ChatML' : 'ChatML'],
+      ['Architettura', m.arch || 'Non dichiarata nel catalogo Mia'],
+      ['Motore Mia', m.engineWarning ? 'Da verificare sul Redmi: Avvia modello può dare errore.' : 'Già usato in Mia; prova reale sul telefono sempre consigliata.'],
       ['Cosa sa fare', meta.abilities || 'Chat e Robottino senza internet.'],
       ['Limiti', meta.limits || 'Modello piccolo sul telefono: niente strumenti, web o dati aggiornati.'],
       ['Controllo file', m.sha256 ? 'Impronta SHA-256 verificata a fine download.' : 'Nessuna impronta SHA-256: Mia non può verificare che il file sia quello atteso.']
@@ -649,11 +765,62 @@
       render();
     }
   }
+  async function startModel(m) {
+    const pl = plugin();
+    if (!pl || !pl.startModel || loadingModel) return;
+    if (loadedModelId === m.id) { // già avviato: niente ricaricamento inutile
+      if (api) { api.selectModel('offline', m.id); api.toast(m.name + ' è già avviato in memoria'); }
+      render();
+      return;
+    }
+    loadingModel = { id: m.id, startedAt: Date.now() };
+    delete lastError[m.id];
+    render();
+    if (loadingTick) clearInterval(loadingTick);
+    loadingTick = setInterval(() => {
+      const el = document.querySelector('[data-loading-seconds]');
+      if (el && loadingModel) el.textContent = Math.max(0, Math.round((Date.now() - loadingModel.startedAt) / 1000)) + ' s';
+    }, 500);
+    try {
+      await pl.startModel({ id: m.id, context: m.context });
+      loadedModelId = m.id;
+      if (api) {
+        api.selectModel('offline', m.id);
+        api.toast(m.name + ' avviato: pronto in memoria per chat e Robottino');
+      }
+    } catch (e) {
+      loadedModelId = pl.loadedId ? pl.loadedId() : null;
+      const msg = String((e && e.message) || e || '');
+      lastError[m.id] = /memory|ram|oom|alloc/i.test(msg)
+        ? 'Memoria insufficiente per avviare ' + m.name + ': chiudi altre app oppure prova un modello più piccolo. (Dettaglio tecnico: ' + msg.slice(0, 140) + ')'
+        : /architecture|unsupported|unknown model|format/i.test(msg)
+          ? m.name + ' non è supportato dal motore offline di questa build: prova Gemma o un altro modello. (Dettaglio tecnico: ' + msg.slice(0, 140) + ')'
+          : 'Non riesco ad avviare ' + m.name + ': riprova, oppure elimina e riscarica il modello. (Dettaglio tecnico: ' + msg.slice(0, 140) + ')';
+    } finally {
+      loadingModel = null;
+      if (loadingTick) { clearInterval(loadingTick); loadingTick = null; }
+      render();
+    }
+  }
+  async function stopModel(m) {
+    const pl = plugin();
+    if (!pl || !pl.stopModel || loadedModelId !== m.id) return;
+    try {
+      await pl.stopModel({ id: m.id });
+      loadedModelId = null;
+      if (api) api.toast(m.name + ' fermato: memoria liberata. In chat resta scelto, si ricarica alla prima risposta o con Avvia modello.');
+    } catch (e) {
+      lastError[m.id] = 'Non riesco a fermare ' + m.name + ': resta in memoria, riprova. (Dettaglio tecnico: ' + String((e && e.message) || e || '').slice(0, 140) + ')';
+    }
+    render();
+  }
   async function onAction(act, id) {
     const m = byId(id);
     const pl = plugin();
     if (!m) return;
     if (act === 'info') { openInfo(m); return; }
+    if (act === 'start') return startModel(m);
+    if (act === 'stop') return stopModel(m);
     if (act === 'download') return download(m);
     if (act === 'cancel') { if (pl && pl.cancelDownload) await pl.cancelDownload({ id }); return; }
     if (act === 'use') {
@@ -661,7 +828,7 @@
       api.selectModel('offline', id);
       const mgr = $('#offlineManager'); if (mgr) mgr.hidden = true;
       api.closePicker();
-      api.toast('Modello offline: ' + m.name + ' (strumenti spenti)');
+      api.toast('Modello offline: ' + m.name + (loadedModelId === id ? ' avviato in memoria' : '') + ' (strumenti spenti)');
       return;
     }
     if (act === 'delete') {
@@ -670,6 +837,7 @@
       const st = saved(); delete st[id]; saveState(st);
       if (m.custom) saveCustomModels(customModels().filter((x) => x.id !== id));
       delete progress[id]; delete lastError[id];
+      if (loadedModelId === id) loadedModelId = null;
       await refresh();
       render();
       if (api) api.toast('Modello eliminato: spazio liberato');
@@ -679,7 +847,7 @@
   async function chat(cfg, messages, onText) {
     const pl = plugin();
     const m = byId(cfg.model);
-    if (!pl || !m) throw offlineError('Modello offline non disponibile in questa build. Scegli un modello cloud oppure installa l’APK con Qwen3.');
+    if (!pl || !m) throw offlineError('Modello offline non disponibile in questa build. Scegli un modello cloud oppure installa l’APK con il motore offline.');
     if (!isReady(m.id)) throw offlineError(m.name + ' non è scaricato. Apri il selettore modello e tocca «Scarica ' + m.name + '» nel gestore modelli offline.');
     const hasAtt = messages.some((x) => (x.attachments || []).some((a) => a.data && !a.text && !a.dropped)); // PDF con testo estratto: si usa il testo, i dati binari restano fuori
     if (hasAtt) {
@@ -691,7 +859,7 @@
       .filter((x) => x.role === 'user' || x.role === 'assistant')
       // Mai reinviare risposte interrotte/in loop o con token speciali:
       // il modello piccolo le imita e ripete.
-      .filter((x) => x.role === 'user' || !/<\|im_(start|end)\|>|<end_of_turn>|Sei Mia, un assistente utile e cordiale|^Carico .+ sul telefono e genero la risposta/.test(String(x.content || '')))
+      .filter((x) => x.role === 'user' || !/<\|im_(start|end)\|>|<end_of_turn>|Sei Mia, un assistente utile e cordiale|^(Carico .+ (sul telefono|nella memoria) e genero la risposta|Genero la risposta con .+ già avviato in memoria)/.test(String(x.content || '')))
       .slice(-8)
       .map((x) => {
         // File di testo/PDF estratto: contenuto non fidato come i messaggi,
@@ -722,7 +890,7 @@
       .replace('Sei Mia, un assistente utile e cordiale. Rispondi in italiano, in modo chiaro e conciso, salvo richiesta diversa.', '')
       .trim().slice(0, 800);
     const system = 'Sei Mia, un’assistente personale. Rispondi in italiano, in modo chiaro e breve. Sei un modello piccolo sul telefono, senza internet e senza strumenti: se ti chiedono dati aggiornati, GitHub o azioni, dillo e suggerisci un modello cloud.'
-      + (extra ? '\n' + extra : '') + (m.think ? ' /no_think' : '');
+      + (extra ? '\n' + extra : '') + (m.noThink ? ' /no_think' : '');
     let full = '';
     let handle = null;
     let loopSeen = false;
@@ -733,8 +901,15 @@
     const startedAt = Date.now();
     let firstToken = false;
     let tick = null;
+    const alreadyLoaded = loadedModelId === m.id || (pl.loadedId && pl.loadedId() === m.id);
     if (onText) {
-      const show = () => { if (!firstToken) onText('Carico ' + m.name + ' sul telefono e genero la risposta… ' + Math.round((Date.now() - startedAt) / 1000) + ' s (può richiedere un minuto, la risposta arriva intera)'); };
+      const show = () => {
+        if (firstToken) return;
+        const secs = Math.round((Date.now() - startedAt) / 1000);
+        onText(alreadyLoaded
+          ? 'Genero la risposta con ' + m.name + ' già avviato in memoria… ' + secs + ' s (la risposta arriva intera)'
+          : 'Carico ' + m.name + ' nella memoria e genero la risposta… ' + secs + ' s (può richiedere un minuto, la risposta arriva intera)');
+      };
       show();
       tick = setInterval(show, 500);
     }
@@ -756,6 +931,7 @@
         }, firstTokenMs))
       ]);
       firstToken = true;
+      loadedModelId = m.id; // resta avviato in memoria per la prossima risposta
       if (loopSeen || (out && out.loop)) {
         const usable = cleanOutput((out && out.text) || full);
         if (!usable || /Sei Mia/.test(usable.slice(0, 40))) {
@@ -765,12 +941,12 @@
         return { text: usable, toolCalls: [], usage: null, truncated: false };
       }
       const text = cleanOutput((out && out.text) || full);
-      if (!text) throw offlineError('Qwen3 non ha prodotto testo. Riprova con una domanda più breve o usa il modello 0.6B.');
+      if (!text) throw offlineError(m.name + ' non ha prodotto testo. Riprova con una domanda più breve o usa Gemma 3 1B.');
       if (onText) onText(text);
       return { text, toolCalls: [], usage: null, truncated: false };
     } catch (e) {
       const msg = String((e && e.message) || e || '');
-      if (/memory|ram|oom|alloc/i.test(msg)) throw offlineError('Memoria insufficiente per ' + m.name + ' su questo telefono. Chiudi altre app, oppure usa Qwen3 0.6B, Gemma 3 1B o un modello cloud. (Dettaglio: ' + msg.slice(0, 120) + ')');
+      if (/memory|ram|oom|alloc/i.test(msg)) throw offlineError('Memoria insufficiente per ' + m.name + ' su questo telefono. Chiudi altre app, oppure usa Gemma 3 1B, un modello più piccolo o un modello cloud. (Dettaglio: ' + msg.slice(0, 120) + ')');
       if (/not found|no such|path/i.test(msg)) throw offlineError('Non trovo il file di ' + m.name + ' sul telefono: apri il selettore modello, elimina il modello e riscaricalo. (Dettaglio: ' + msg.slice(0, 120) + ')');
       if (/architecture|unsupported|format/i.test(msg)) throw offlineError(m.name + ' non è supportato dal motore offline di questa build: prova un altro modello dal selettore. (Dettaglio: ' + msg.slice(0, 120) + ')');
       if (/timeout caricamento/.test(msg)) throw offlineError(msg.replace('timeout caricamento: ', ''));
@@ -859,5 +1035,5 @@
     refresh().then(render);
     render();
   }
-  global.MiaOffline = { MODELS, allModels, validateCustom, openManager, closeManager, init, render, refresh, isReady, chat, stop, plugin, _test: { buildPrompt, cleanOutput, detectLoop, samplerFor, stopSequencesFor } };
+  global.MiaOffline = { MODELS, allModels, validateCustom, openManager, closeManager, init, render, refresh, isReady, chat, stop, plugin, startModel, stopModel, loadedModelId: () => loadedModelId, _test: { buildPrompt, cleanOutput, detectLoop, samplerFor, stopSequencesFor } };
 })(window);
