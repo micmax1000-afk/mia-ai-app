@@ -1055,3 +1055,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @keyframes offline-spin{to{transform:rotate(360deg)}}
 .offline-loading-status strong{color:var(--text)}
 @media (prefers-reduced-motion:reduce){.offline-loading-bar i,.offline-spinner{animation:none}.offline-loading-bar i{width:100%;opacity:.45}}
+.offline-hide-row{display:flex;justify-content:flex-end;margin-top:8px}
+.offline-hide-btn{min-height:44px;border-radius:14px;padding:8px 14px;font-size:13.5px;color:var(--muted)}
+.offline-cleanup{border:1px solid var(--border);background:var(--surface-2);border-radius:22px;padding:16px}
+.offline-cleanup h3{margin:0 0 6px;font-size:18px}
+.offline-cleanup-btn{min-height:52px;border-radius:16px;padding:10px 16px;font-weight:750}
+.offline-hidden-toggle{min-height:56px;border-radius:18px;font-weight:750;width:100%}
+.offline-hidden-row{display:flex;align-items:center;gap:10px;border:1px solid var(--border);background:var(--surface-2);border-radius:16px;padding:10px 12px;margin:0 0 8px}
+.offline-hidden-row span{flex:1;min-width:0;overflow-wrap:anywhere;font-size:14px}
+.offline-hidden-row .btn{min-height:44px;border-radius:14px;padding:8px 14px;font-weight:700}

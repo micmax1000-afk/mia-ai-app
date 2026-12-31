@@ -565,6 +565,33 @@
           <button type="submit" class="btn full" id="addCustomModel">Aggiungi modello</button>
         </form>
       </section>
+      <section class="offline-custom" aria-labelledby="offlineImportTitle">
+        <button type="button" class="btn ghost full offline-custom-open" id="toggleImportModel" aria-expanded="false">⇩ Importa modello da file</button>
+        <form id="importModelForm" hidden>
+          <h3 id="offlineImportTitle">Importa un file GGUF salvato</h3>
+          <p class="hint">Scegli un file <b>.gguf</b> già sul telefono, per esempio una copia salvata in <b>Download/Mia AI modelli</b>. Mia lo copia nella sua cartella, controlla che sia un GGUF vero e non esegue codice.</p>
+          <label class="field"><span>Nome del modello</span>
+            <input id="importModelName" maxlength="60" autocomplete="off" placeholder="Es. Loquace Tiny ITA 1.1B">
+          </label>
+          <label class="field"><span>Formato chat</span>
+            <select id="importModelTemplate">
+              <option value="chatml">ChatML · Qwen e simili</option>
+              <option value="gemma">Gemma</option>
+              <option value="llama">Llama</option>
+              <option value="generico">Generico</option>
+            </select>
+          </label>
+          <details class="offline-advanced">
+            <summary>Avanzate: impronta SHA-256 facoltativa</summary>
+            <label class="field"><span>SHA-256 (64 caratteri, se la conosci)</span>
+              <input id="importModelSha" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Lascia vuoto se non la conosci">
+            </label>
+          </details>
+          <p class="offline-warning">Serve spazio libero per una seconda copia dentro Mia. Fonte e licenza restano a carico tuo; senza SHA-256 Mia controlla il formato GGUF ma non l’impronta.</p>
+          <p class="offline-form-error" id="importModelError" role="alert" hidden></p>
+          <button type="submit" class="btn full" id="chooseImportModel">Scegli file .gguf e importa</button>
+        </form>
+      </section>
       <section class="offline-functions" aria-labelledby="offlineFunctionsTitle">
         <h3 id="offlineFunctionsTitle">Cosa funziona senza internet</h3>
         <div class="offline-functions-grid">

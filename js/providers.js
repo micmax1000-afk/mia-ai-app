@@ -594,7 +594,7 @@
 
   async function listModels(cfg) {
     const preset = PRESETS[cfg.provider] || PRESETS.custom;
-    if (preset.type === 'offline') return (global.MiaOffline ? (global.MiaOffline.allModels ? global.MiaOffline.allModels() : global.MiaOffline.MODELS) : []).map((m) => ({ id: m.id, free: true }));
+    if (preset.type === 'offline') return (global.MiaOffline ? (global.MiaOffline.visibleModels ? global.MiaOffline.visibleModels() : global.MiaOffline.allModels ? global.MiaOffline.allModels() : global.MiaOffline.MODELS) : []).map((m) => ({ id: m.id, free: true }));
     const list = preset.type === 'gemini' ? await listGeminiModels(cfg) : await listOpenAIModels(cfg);
     // gratuiti in cima, poi in ordine alfabetico
     return list.sort((a, b) => (b.free === true) - (a.free === true) || a.id.localeCompare(b.id));

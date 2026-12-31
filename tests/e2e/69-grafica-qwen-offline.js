@@ -146,7 +146,7 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
   await page.click('#closeTools');
   await page.click('#modelBtn'); await page.waitForTimeout(300);
   await page.click('#openOfflineManager'); await page.waitForTimeout(300);
-  await page.click('[data-offline-id="qwen3-1.7b-q4_k_m"][data-offline-act="delete"]'); await page.waitForTimeout(400);
+  await page.click('[data-offline-id="qwen3-1.7b-q4_k_m"][data-offline-act="delete-file"]'); await page.waitForTimeout(400);
   console.log('modello eliminato =', await page.evaluate(()=>!window.MiaOffline.isReady('qwen3-1.7b-q4_k_m') && window.__offlineState.deleted.length >= 1));
   console.log('catalogo modelli =', await page.evaluate(()=>window.MiaOffline.MODELS.length),
     '| gemma nel selettore =', await page.evaluate(()=>document.querySelector('#offlineManager').textContent.includes('Gemma 3 1B')),
@@ -177,7 +177,7 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
   console.log('personalizzato interrotto conserva =', await page.evaluate(()=>document.querySelector('#offlineManager').textContent.includes('Già scaricati')));
   await page.click('[data-offline-id="'+customId+'"][data-offline-act="download"]'); await page.waitForTimeout(500);
   console.log('personalizzato ripreso pronto =', await page.evaluate((id)=>window.MiaOffline.isReady(id), customId));
-  await page.click('[data-offline-id="'+customId+'"][data-offline-act="delete"]'); await page.waitForTimeout(400);
+  await page.click('[data-offline-id="'+customId+'"][data-offline-act="delete-entry"]'); await page.waitForTimeout(400);
   console.log('personalizzato eliminato =', await page.evaluate(()=>!window.MiaOffline.allModels().some(m=>m.custom)));
   console.log('overflow =', await page.evaluate(()=>document.documentElement.scrollWidth > 390));
   console.log('ERRORS', JSON.stringify(errs));
