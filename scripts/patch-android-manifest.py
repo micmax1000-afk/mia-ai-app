@@ -65,6 +65,21 @@ if app_gradle.exists() and keystore.exists():
     except Exception:
         pass
 
+# Thread CPU: il plugin Capacitor Dust (0.2.12) non legge config.nThreads.
+# Patch idempotente sul sorgente in node_modules prima della compilazione:
+# LLMConfig patchato nell'AAR ha nThreads (default 0 automatico). Se la
+# forma cambia, la build si ferma invece di ignorare il selettore in silenzio.
+llm_plugin = Path("node_modules/dust-llm-capacitor/android/src/main/java/io/t6x/dust/capacitor/llm/LLMPlugin.kt")
+if llm_plugin.exists():
+    lp = llm_plugin.read_text()
+    if "nThreads" not in lp:
+        vecchio = '            batchSize = configObject?.getInteger("batchSize") ?: 512,\n'
+        if lp.count(vecchio) != 1:
+            raise SystemExit("PATCH PLUGIN DUST FALLITA: LLMConfig in LLMPlugin.kt inatteso per nThreads")
+        lp = lp.replace(vecchio, vecchio + '            nThreads = configObject?.getInteger("nThreads") ?: 0,\n', 1)
+        llm_plugin.write_text(lp)
+    print("Plugin Dust: config.nThreads letto")
+
 p = Path("android/app/src/main/AndroidManifest.xml")
 text = p.read_text()
 

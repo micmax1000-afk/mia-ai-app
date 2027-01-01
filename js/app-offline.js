@@ -12,6 +12,7 @@
   const OFFLINE_MAX_TOKENS = 256;
   const DEFAULT_HIDDEN_IDS = ['qwen3-1.7b-q4_k_m', 'qwen3-0.6b-q4_k_m', 'qwen2.5-1.5b-instruct-q4_k_m'];
   const LS_METRICS = 'miaai_offline_metrics';
+  const LS_PREFS = 'miaai_offline_prefs';
   // Modelli rimossi dal catalogo su richiesta del proprietario (2026-12-31):
   // restano solo id/nome/dimensione per rilevare file già scaricati e
   // proporne la pulizia con conferma. Mai cancellazione automatica.
@@ -95,14 +96,46 @@
       return out;
     } catch (_) { return {}; }
   }
+  // Preferenze velocità senza perdita di precisione: preload all'apertura
+  // (solo se il modello offline è già scelto e scaricato) e thread CPU.
+  // Preload acceso di partenza: chi ha scelto l'offline vuole la prima
+  // risposta subito; costa RAM finché Mia è aperta, Ferma modello libera.
+  function prefs() {
+    try {
+      const out = JSON.parse(localStorage.getItem(LS_PREFS) || '{}');
+      const threads = [0, 4, 6, 8].includes(Number(out.threads)) ? Number(out.threads) : 0;
+      return { preload: out.preload !== false, threads };
+    } catch (_) { return { preload: true, threads: 0 }; }
+  }
+  function savePrefs(patch) {
+    const next = Object.assign(prefs(), patch || {});
+    try { localStorage.setItem(LS_PREFS, JSON.stringify(next)); } catch (_) {}
+    return next;
+  }
+  function threadsLabel(n) { return n ? n + ' thread' : 'Automatico'; }
   function saveMetric(id, patch) {
     const all = metrics();
     const entry = all[id] && typeof all[id] === 'object' ? all[id] : {};
+    const perThread = entry.cpu && entry.cpu.threads && typeof entry.cpu.threads === 'object' ? entry.cpu.threads : {};
     entry.cpu = Object.assign({}, entry.cpu || {}, patch, { at: Date.now() });
+    if (patch && 'threads' in patch) entry.cpu.threadCount = patch.threads;
+    // Misure anche per numero di thread: il consiglio nasce dai dati
+    // misurati su questo telefono, mai da una promessa.
+    const key = String(patch && patch.threads ? patch.threads : 0);
+    entry.cpu.threads = perThread;
+    entry.cpu.threads[key] = Object.assign({}, entry.cpu.threads[key] || {}, patch, { at: Date.now() });
     delete entry.gpu;
     all[id] = entry;
     try { localStorage.setItem(LS_METRICS, JSON.stringify(all)); } catch (_) {}
     return entry;
+  }
+  function threadAdvice(id) {
+    const per = (((metrics()[id] || {}).cpu || {}).threads) || {};
+    const rows = Object.entries(per).filter(([, v]) => v && v.tokensPerSecond > 0)
+      .map(([k, v]) => ({ threads: Number(k), tps: v.tokensPerSecond }));
+    if (rows.length < 2) return '';
+    rows.sort((a, b) => b.tps - a.tps);
+    return 'Consiglio dai tuoi dati: ' + threadsLabel(rows[0].threads) + ' è il più veloce misurato (circa ' + Math.round(rows[0].tps) + ' token/s).';
   }
   // Watchdog CPU: un caricamento o una risposta appesi non devono lasciare
   // l'utente senza uscita. Soglie sostituibili nei test.
@@ -268,6 +301,7 @@
     if (dustAdapterCache) return dustAdapterCache;
     const paths = {};
     let loadedId = null;
+    let loadedThreads = null;
     let activeNativeId = null; // caricamento/generazione in corso (per annulla)
     const descriptor = (m, url) => ({ id: m.id, name: m.name, format: 'gguf', sizeBytes: m.bytes || 0, version: '1', url: url || m.url, sha256: m.sha256 || '', quantization: m.quant });
     async function registerAll() { for (const m of allModels()) { if (m.url) await Serve.registerModel({ descriptor: descriptor(m) }); } }
@@ -382,7 +416,7 @@
         try { await Serve.cancelDownload({ modelId: o.id }); } catch (_) {}
       },
       async deleteModel(o) {
-        if (loadedId === o.id) { try { await LLM.unloadModel({ modelId: o.id }); } catch (_) {} loadedId = null; }
+        if (loadedId === o.id) { try { await LLM.unloadModel({ modelId: o.id }); } catch (_) {} loadedId = null; loadedThreads = null; }
         delete paths[o.id];
         const dl = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.MiaDownload;
         if (dl && dl.deleteFiles) { try { await dl.deleteFiles({ id: o.id }); } catch (_) {} }
@@ -412,9 +446,11 @@
         const m = byId(o.id);
         if (!paths[o.id]) { const inf = await this.info(); if (inf.models[o.id]) paths[o.id] = inf.models[o.id].path; }
         if (!paths[o.id]) throw new Error('model file not found');
-        if (loadedId === o.id) return { alreadyLoaded: true, mode: 'cpu' };
+        const wantThreads = [0, 4, 6, 8].includes(Number(o.threads)) ? Number(o.threads) : prefs().threads;
+        if (loadedId === o.id && loadedThreads === wantThreads) return { alreadyLoaded: true, mode: 'cpu', threads: wantThreads };
         // Un solo modello in memoria: il precedente viene scaricato davvero.
-        if (loadedId) { try { await LLM.unloadModel({ modelId: loadedId }); } catch (_) {} loadedId = null; }
+        // Anche lo stesso modello con thread diversi va ricaricato.
+        if (loadedId) { try { await LLM.unloadModel({ modelId: loadedId }); } catch (_) {} loadedId = null; loadedThreads = null; }
         activeNativeId = o.id;
         try {
           const context = Math.min(OFFLINE_CONTEXT, Number(o.context) || OFFLINE_CONTEXT);
@@ -422,9 +458,9 @@
             // Batch grande quanto il contesto: più piccolo del prompt =
             // abort nativo llama.cpp. nGpuLayers 0 sempre: solo CPU,
             // niente Vulkan (sul Redmi bloccava la risposta).
-            config: { contextSize: context, batchSize: context, nGpuLayers: 0 }, priority: 1 });
-          loadedId = o.id;
-          return { alreadyLoaded: false, mode: 'cpu' };
+            config: { contextSize: context, batchSize: context, nGpuLayers: 0, nThreads: wantThreads }, priority: 1 });
+          loadedId = o.id; loadedThreads = wantThreads;
+          return { alreadyLoaded: false, mode: 'cpu', threads: wantThreads };
         } finally { if (activeNativeId === o.id) activeNativeId = null; }
       },
       async startModel(o) { return this.ensureLoaded(o); },
@@ -433,7 +469,7 @@
         // caricamento è ancora in corso (loadedId non ancora impostato),
         // altrimenti il watchdog non può liberare la sessione bloccata.
         try { await LLM.unloadModel({ modelId: o.id }); } catch (_) {}
-        if (loadedId === o.id) loadedId = null;
+        if (loadedId === o.id) { loadedId = null; loadedThreads = null; }
         return { stopped: true };
       },
       async loadedModels() {
@@ -441,7 +477,7 @@
           const out = await LLM.listLoadedModels();
           const ids = (out && out.modelIds) || [];
           if (ids.length) loadedId = ids[0];
-          else if (loadedId && !ids.includes(loadedId)) loadedId = null;
+          else if (loadedId && !ids.includes(loadedId)) { loadedId = null; loadedThreads = null; }
           return ids;
         } catch (_) { return loadedId ? [loadedId] : []; }
       },
@@ -732,7 +768,11 @@
       t.className = 'offline-status offline-metrics';
       const parts = [];
       if (savedCpu.loadSeconds) parts.push('Ultimo caricamento CPU: ' + fmtSecs(savedCpu.loadSeconds));
-      if (savedCpu.answerSeconds) parts.push('Ultima risposta CPU: ' + fmtSecs(savedCpu.answerSeconds) + (savedCpu.tokensPerSecond ? ' · circa ' + Math.round(savedCpu.tokensPerSecond) + ' token/s' : ''));
+      if (savedCpu.answerSeconds) parts.push('Ultima risposta CPU (' + threadsLabel(savedCpu.threadCount || 0) + '): ' + fmtSecs(savedCpu.answerSeconds) + (savedCpu.tokensPerSecond ? ' · circa ' + Math.round(savedCpu.tokensPerSecond) + ' token/s' : ''));
+      const perThread = savedCpu.threads && typeof savedCpu.threads === 'object' ? Object.entries(savedCpu.threads).filter(([, v]) => v && v.tokensPerSecond > 0) : [];
+      if (perThread.length) parts.push(perThread.map(([k, v]) => threadsLabel(Number(k)) + ' circa ' + Math.round(v.tokensPerSecond) + ' token/s').join(', '));
+      const advice = threadAdvice(m.id);
+      if (advice) parts.push(advice);
       if (!parts.length && lastLoad && lastLoad.id === m.id) parts.push('Ultimo caricamento CPU: ' + fmtSecs(lastLoad.seconds));
       if (!parts.length && lastAnswer && lastAnswer.id === m.id) parts.push('Ultima risposta CPU: ' + fmtSecs(lastAnswer.seconds));
       t.textContent = 'Misure salvate: ' + parts.join(' · ') + '.';
@@ -816,9 +856,17 @@
     return card;
   }
   function renderLight() {
+    const pf = prefs();
+    const preloadEl = $('#offlinePreload');
+    if (preloadEl) preloadEl.checked = pf.preload;
+    document.querySelectorAll('[data-offline-threads]').forEach((b) => {
+      const on = Number(b.dataset.offlineThreads) === pf.threads;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
     const status = $('#offlineLightStatus');
     if (!status) return;
-    const bits = ['CPU leggera attiva: contesto ' + OFFLINE_CONTEXT + ' token, risposta massimo ' + OFFLINE_MAX_TOKENS + ' token, testo a pezzi mentre scrive.'];
+    const bits = ['CPU leggera attiva: contesto ' + OFFLINE_CONTEXT + ' token, risposta massimo ' + OFFLINE_MAX_TOKENS + ' token, testo a pezzi mentre scrive, thread CPU ' + threadsLabel(pf.threads).toLowerCase() + (pf.preload ? ', modello preparato all’apertura.' : '.')];
     if (lastLoad) bits.push('Ultimo caricamento: ' + fmtSecs(lastLoad.seconds) + '.');
     if (lastAnswer) bits.push('Ultima risposta: ' + fmtSecs(lastAnswer.seconds) + (lastAnswer.tokensPerSecond ? ', circa ' + Math.round(lastAnswer.tokensPerSecond) + ' token/s' : '') + '.');
     status.textContent = bits.join(' ');
@@ -1055,12 +1103,12 @@
     let watchdog = null;
     try {
       if (loadedModelId === m.id && pl.stopModel) { await pl.stopModel({ id: m.id }); loadedModelId = null; }
-      attempt = Promise.resolve(pl.startModel({ id: m.id, context: contextOf(m), maxTokens: OFFLINE_MAX_TOKENS, gpu: false, nGpuLayers: 0, mode: 'cpu' }));
+      attempt = Promise.resolve(pl.startModel({ id: m.id, context: contextOf(m), maxTokens: OFFLINE_MAX_TOKENS, gpu: false, nGpuLayers: 0, mode: 'cpu', threads: prefs().threads }));
       watchdog = setTimeout(() => rejectWatch(Object.assign(new Error('caricamento oltre ' + Math.round(cpuLoadMs() / 1000) + ' secondi'), { loadTimeout: true })), cpuLoadMs());
       await Promise.race([attempt, watch]);
       loadedModelId = m.id;
       lastLoad = { id: m.id, mode: 'cpu', seconds: (Date.now() - startedAt) / 1000 };
-      saveMetric(m.id, { loadSeconds: lastLoad.seconds });
+      saveMetric(m.id, { loadSeconds: lastLoad.seconds, threads: prefs().threads });
       if (api) {
         api.selectModel('offline', m.id);
         api.toast(m.name + ' avviato (CPU) in ' + fmtSecs(lastLoad.seconds) + ': pronto per chat e Robottino');
@@ -1335,7 +1383,7 @@
     const extra = String(cfg.systemPrompt || '')
       .replace('Sei Mia, un assistente utile e cordiale. Rispondi in italiano, in modo chiaro e conciso, salvo richiesta diversa.', '')
       .trim().slice(0, 800);
-    const system = 'Sei Mia, un’assistente personale. Rispondi in italiano, in modo chiaro e breve. Sei un modello piccolo sul telefono, senza internet e senza strumenti: se ti chiedono dati aggiornati, GitHub o azioni, dillo e suggerisci un modello cloud.'
+    const system = 'Sei Mia, un’assistente personale. Rispondi in italiano, in modo chiaro e breve. Senza internet né strumenti: per dati aggiornati, GitHub o azioni suggerisci un modello cloud.'
       + (extra ? '\n' + extra : '') + (m.noThink ? ' /no_think' : '');
     let full = '';
     let handle = null;
@@ -1365,15 +1413,33 @@
       stopBtn.addEventListener('click', () => { removeStopBtn(); thisChat.requestStop(); });
       document.body.appendChild(stopBtn);
     };
+    // Render a pezzi con throttle ~100 ms: il testo finale resta
+    // autorevole, lo schermo non si ridisegna a ogni parola. Il primo
+    // testo visibile esce subito, Ferma resta immediato.
+    let lastShownAt = 0;
+    let pendingShown = null;
+    let pendingTimer = null;
+    const flushShown = () => {
+      if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null; }
+      if (pendingShown !== null && onText) { onText(pendingShown); lastShownAt = Date.now(); }
+      pendingShown = null;
+    };
     const onToken = (text) => {
       lastActivityAt = Date.now();
       if (loopSeen || stoppedManually) return;
       full += String(text || '');
       const shown = cleanOutput(full);
       if (!shown) return; // pezzo con carattere spezzato: aspetta il prossimo
+      const wasFirst = !firstToken;
       firstToken = true;
-      if (detectLoop(shown)) { loopSeen = true; stop(); return; }
-      if (onText) onText(shown);
+      if (detectLoop(shown)) { loopSeen = true; flushShown(); stop(); return; }
+      if (!onText) return;
+      const wait = 100 - (Date.now() - lastShownAt);
+      if (wasFirst || wait <= 0) { pendingShown = shown; flushShown(); }
+      else {
+        pendingShown = shown;
+        if (!pendingTimer) pendingTimer = setTimeout(flushShown, wait);
+      }
     };
     if (onText) {
       const show = () => {
@@ -1402,7 +1468,7 @@
       }
       const attempt = Promise.resolve(pl.chat({
         id: m.id, context: contextOf(m), maxTokens: OFFLINE_MAX_TOKENS, system, messages: clean,
-        temperature: Number(cfg.temperature) || 0.7, gpu: false, nGpuLayers: 0, mode: 'cpu', onToken
+        temperature: Number(cfg.temperature) || 0.7, gpu: false, nGpuLayers: 0, mode: 'cpu', threads: prefs().threads, onToken
       }));
       attempt.catch(() => {}); // il risultato tardivo dopo watchdog/ferma si ignora
       let watchdogTimer = null;
@@ -1421,6 +1487,7 @@
         if (e && e.manualStop) {
           stoppedManually = true;
           stop(); // cancelGeneration Dust
+          flushShown();
           const partial = cleanOutput(full);
           if (partial && !loopSeen) {
             loadedModelId = m.id;
@@ -1439,7 +1506,7 @@
       const answerSeconds = Math.max(0.1, (Date.now() - startedAt) / 1000);
       const tokens = Number(out && out.tokenCount) || 0;
       lastAnswer = { id: m.id, mode: 'cpu', seconds: answerSeconds, tokens, tokensPerSecond: tokens ? tokens / answerSeconds : 0 };
-      saveMetric(m.id, { answerSeconds, tokens, tokensPerSecond: lastAnswer.tokensPerSecond });
+      saveMetric(m.id, { answerSeconds, tokens, tokensPerSecond: lastAnswer.tokensPerSecond, threads: prefs().threads });
       if (loopSeen || (out && out.loop)) {
         const usable = cleanOutput((out && out.text) || full);
         if (!usable || /Sei Mia/.test(usable.slice(0, 40))) {
@@ -1462,6 +1529,7 @@
       if (/timeout caricamento/.test(msg)) throw offlineError(msg.replace('timeout caricamento: ', ''));
       throw offlineError(m.name + ' offline non ha risposto: riprova, oppure scegli un altro modello offline o cloud. (Dettaglio tecnico: ' + msg.slice(0, 160) + ')');
     } finally {
+      if (pendingTimer) clearTimeout(pendingTimer);
       if (tick) clearInterval(tick);
       removeStopBtn();
       if (activeChat === thisChat) activeChat = null;
@@ -1486,6 +1554,32 @@
     const infoSheet = $('#offlineInfo');
     if (infoSheet) infoSheet.hidden = true;
     if (backToPicker && api && api.openPicker) api.openPicker();
+  }
+  let preloadDone = false;
+  async function preloadSelected() {
+    // Modello caldo: solo se l'offline è già il provider scelto, il
+    // modello è scaricato e visibile, e l'interruttore è acceso.
+    // Niente caricamenti duplicati: startModel è già protetto da
+    // loadingModel/loadedModelId. Errori in scheda, mai toast all'avvio.
+    if (preloadDone || !prefs().preload || !api || api.settings.provider !== 'offline') return;
+    preloadDone = true;
+    await refresh();
+    const m = byId(api.profile('offline').model);
+    if (!m || isHidden(m.id) || !isReady(m.id) || loadedModelId === m.id || loadingModel) { render(); return; }
+    await startModel(m, { keepError: true });
+  }
+  async function setThreads(n) {
+    const threads = [0, 4, 6, 8].includes(Number(n)) ? Number(n) : 0;
+    if (threads === prefs().threads) { render(); return; }
+    savePrefs({ threads });
+    render();
+    const m = loadedModelId ? byId(loadedModelId) : null;
+    if (m && !loadingModel) {
+      if (api) api.toast('Thread CPU ' + threadsLabel(threads).toLowerCase() + ': riavvio ' + m.name);
+      await startModel(m, { forceReload: true });
+    } else if (api) {
+      api.toast('Thread CPU ' + threadsLabel(threads).toLowerCase() + ': vale dal prossimo avvio del modello');
+    }
   }
   function init(a) {
     api = a;
@@ -1580,8 +1674,18 @@
         render();
       }
     });
-    refresh().then(render);
+    const preloadEl = $('#offlinePreload');
+    if (preloadEl) preloadEl.addEventListener('change', () => {
+      savePrefs({ preload: !!preloadEl.checked });
+      render();
+      if (api) api.toast(preloadEl.checked ? 'Modello preparato all’apertura: prima risposta più pronta, usa RAM finché Mia è aperta' : 'Prepara all’apertura spento: il modello si carica alla prima domanda o con Avvia modello');
+      if (preloadEl.checked) { preloadDone = false; preloadSelected(); }
+    });
+    document.querySelectorAll('[data-offline-threads]').forEach((b) => {
+      b.addEventListener('click', () => { setThreads(b.dataset.offlineThreads); });
+    });
+    refresh().then(() => { render(); preloadSelected(); });
     render();
   }
-  global.MiaOffline = { MODELS, REMOVED_MODELS, allModels, visibleModels, hiddenModels, isHidden, validateCustom, validateImport, exportModel, importInto, deleteModel, openManager, closeManager, init, render, refresh, isReady, chat, stop, plugin, startModel, stopModel, loadedModelId: () => loadedModelId, loadedMode: () => (loadedModelId ? 'cpu' : null), metrics, lastLoad: () => lastLoad, lastAnswer: () => lastAnswer, OFFLINE_CONTEXT, OFFLINE_MAX_TOKENS, _test: { buildPrompt, cleanOutput, detectLoop, samplerFor, stopSequencesFor, contextOf } };
+  global.MiaOffline = { MODELS, REMOVED_MODELS, allModels, visibleModels, hiddenModels, isHidden, validateCustom, validateImport, exportModel, importInto, deleteModel, openManager, closeManager, init, render, refresh, isReady, chat, stop, plugin, startModel, stopModel, loadedModelId: () => loadedModelId, loadedMode: () => (loadedModelId ? 'cpu' : null), metrics, prefs, savePrefs, setThreads, preloadSelected, threadAdvice, lastLoad: () => lastLoad, lastAnswer: () => lastAnswer, OFFLINE_CONTEXT, OFFLINE_MAX_TOKENS, _test: { buildPrompt, cleanOutput, detectLoop, samplerFor, stopSequencesFor, contextOf } };
 })(window);

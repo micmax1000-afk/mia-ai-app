@@ -149,6 +149,59 @@ seg = seg.replace(uscita_vecchia, uscita_nuova)
 s = s[:a] + seg + s[b:]
 jni.write_text(s)
 
+# 3b) Thread CPU configurabili: Dust non espone nThreads. Aggiungi
+# nThreads a LLMConfig (default 0 = automatico llama.cpp), passa a
+# nativeLoad e imposta context_params.n_threads/n_threads_batch solo se
+# > 0. Il plugin Capacitor legge config.nThreads (patch in
+# patch-android-manifest.py, build fallita se la forma cambia).
+cfg = root / "src/main/java/io/t6x/dust/llm/LLMConfig.kt"
+t = cfg.read_text()
+if t.count("    val batchSize: Int = 512,\n") != 1 or "nThreads" in t:
+    raise SystemExit("PATCH DUST FALLITA: LLMConfig inatteso per nThreads")
+cfg.write_text(t.replace("    val batchSize: Int = 512,\n",
+                         "    val batchSize: Int = 512,\n    val nThreads: Int = 0,\n", 1))
+jni_kt = root / "src/main/java/io/t6x/dust/llm/LlamaJNI.kt"
+t = jni_kt.read_text()
+vecchia = "external fun nativeLoad(path: String, nGpuLayers: Int, nCtx: Int, nBatch: Int): Long"
+if t.count(vecchia) != 1:
+    raise SystemExit("PATCH DUST FALLITA: nativeLoad Kotlin inatteso per nThreads")
+jni_kt.write_text(t.replace(vecchia,
+    "external fun nativeLoad(path: String, nGpuLayers: Int, nCtx: Int, nBatch: Int, nThreads: Int): Long", 1))
+wrap = root / "src/main/java/io/t6x/dust/llm/LlamaContextWrapper.kt"
+t = wrap.read_text()
+vecchia = """            val handle = LlamaJNI.nativeLoad(
+                path,
+                config.nGpuLayers,
+                config.contextSize,
+                config.batchSize,
+            )"""
+if t.count(vecchia) != 1:
+    raise SystemExit("PATCH DUST FALLITA: chiamata nativeLoad inattesa per nThreads")
+wrap.write_text(t.replace(vecchia, vecchia.replace("config.batchSize,\n", "config.batchSize,\n                config.nThreads,\n"), 1))
+jni = root / "src/main/cpp/llama_jni.cpp"
+s_jni = jni.read_text()
+vecchia = """    jint n_gpu_layers,
+    jint n_ctx,
+    jint n_batch
+) {"""
+if s_jni.count(vecchia) != 1:
+    raise SystemExit("PATCH DUST FALLITA: firma nativeLoad JNI inattesa per nThreads")
+s_jni = s_jni.replace(vecchia, """    jint n_gpu_layers,
+    jint n_ctx,
+    jint n_batch,
+    jint n_threads
+) {""", 1)
+vecchia = """    context_params.n_ubatch = static_cast<uint32_t>(n_batch);
+"""
+if s_jni.count(vecchia) != 1:
+    raise SystemExit("PATCH DUST FALLITA: context_params inatteso per nThreads")
+s_jni = s_jni.replace(vecchia, vecchia + """    if (n_threads > 0) {
+        context_params.n_threads = static_cast<int32_t>(n_threads);
+        context_params.n_threads_batch = static_cast<int32_t>(n_threads);
+    }
+""", 1)
+jni.write_text(s_jni)
+
 # 4) NDK/CMake pinnati nel progetto Dust (fallisce se la forma cambia).
 gradle = root / "build.gradle"
 g = gradle.read_text()
@@ -173,7 +226,7 @@ cmake_file.write_text(c)
 if "Vulkan_" in g or "vulkan" in g.lower():
     raise SystemExit("PATCH DUST FALLITA: argomenti Vulkan inattesi in build.gradle Dust")
 gradle.write_text(g)
-print("PATCH DUST applicata: parse_special=true x2, UTF-8 ingresso/uscita, Vulkan OFF (solo CPU), NDK/CMake pinnati")
+print("PATCH DUST applicata: parse_special=true x2, UTF-8 ingresso/uscita, nThreads CPU, Vulkan OFF (solo CPU), NDK/CMake pinnati")
 PY
 
 if [ "${MIA_DUST_AAR_PATCH_ONLY:-}" = "1" ]; then
@@ -182,6 +235,9 @@ if [ "${MIA_DUST_AAR_PATCH_ONLY:-}" = "1" ]; then
   if grep -qi "vulkan" "$WORK_DIR/dust-llm-kotlin/build.gradle"; then
     echo "PATCH DUST FALLITA: Vulkan in build.gradle Dust" >&2; exit 1
   fi
+  grep -q "val nThreads: Int = 0" "$WORK_DIR/dust-llm-kotlin/src/main/java/io/t6x/dust/llm/LLMConfig.kt"
+  grep -q "context_params.n_threads" "$WORK_DIR/dust-llm-kotlin/src/main/cpp/llama_jni.cpp"
+  echo "MIA_DUST_AAR_PATCHATO nthreads=configurabile"
   echo "MIA_DUST_AAR_PATCHATO vulkan=OFF cpu-only"
   echo "MIA_DUST_AAR_PATCHATO patch-only ok (niente build AAR)"
   exit 0

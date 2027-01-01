@@ -25,7 +25,7 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
       }}),
       addListener: async () => ({ remove: async () => {} }),
       startModel: async (o) => {
-        state.starts.push({id:o.id, gpu:o.gpu, nGpuLayers:o.nGpuLayers, context:o.context, maxTokens:o.maxTokens});
+        state.starts.push({id:o.id, gpu:o.gpu, nGpuLayers:o.nGpuLayers, context:o.context, maxTokens:o.maxTokens, threads:o.threads});
         if (state.hangStart) { state.hangStart=false; await new Promise((res,rej)=>{ state.releaseStart=()=>rej(new Error('unloaded')); }); }
         await new Promise(r=>setTimeout(r,250));
         state.loaded=o.id; return {mode:'cpu'};
@@ -35,7 +35,7 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
       loadedId: () => state.loaded,
       loadedMode: () => state.loaded ? 'cpu' : null,
       chat: async (o) => {
-        state.chats.push({id:o.id, gpu:o.gpu, nGpuLayers:o.nGpuLayers, context:o.context, maxTokens:o.maxTokens, messages:o.messages.length});
+        state.chats.push({id:o.id, gpu:o.gpu, nGpuLayers:o.nGpuLayers, context:o.context, maxTokens:o.maxTokens, messages:o.messages.length, threads:o.threads, system:o.system});
         if (state.hangChat) { state.hangChat=false; await new Promise((res,rej)=>{ state.releaseChat=()=>rej(new Error('cancelled')); }); }
         // Pezzi streaming: think, carattere spezzato (U+FFFD), emoji,
         // accentate e marcatore di fine turno da filtrare.
@@ -105,7 +105,7 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
     && stream.shown.some(t=>t==='Ciao')
     && !stream.shown.some(t=>/think|�|end_of_turn|altro/.test(t))
     && stream.chat.context===1536 && stream.chat.maxTokens===256 && stream.chat.nGpuLayers===0 && stream.chat.messages<=6,
-    '| scheda =', await page.evaluate(()=>/Ultima risposta CPU:.*token\/s/.test(document.querySelector('[data-offline-model="gemma3-1b-it-q4_k_m"]').textContent)));
+    '| scheda =', await page.evaluate(()=>/Ultima risposta CPU \(Automatico\):.*token\/s/.test(document.querySelector('[data-offline-model="gemma3-1b-it-q4_k_m"]').textContent)));
 
   // Chat appesa: avviso + Ferma risposta.
   await page.evaluate(()=>{
@@ -210,6 +210,78 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
     && dust.state.loads.length>=1 && dust.state.loads.every(c=>c.nGpuLayers===0 && c.contextSize===1536 && c.batchSize===1536),
     '| parti =', [dust.first.text, dust.second.text, dust.shown.includes('Ciao'), dust.thirdError, dust.state.streams, dust.state.wholes, JSON.stringify(dust.state.loads)].join(' / '));
   await ctx2.close();
+
+  // Velocità senza perdita: preload acceso, thread Automatico, prompt
+  // snello snapshot, cambio thread riavvia e consiglio dai dati.
+  await page.evaluate(()=>window.MiaOffline.openManager()); await page.waitForTimeout(300);
+  console.log('controlli velocita =', await page.evaluate(()=>
+    document.querySelector('#offlinePreload').checked===true
+    && document.querySelector('[data-offline-threads="0"]').getAttribute('aria-pressed')==='true'
+    && /Prepara modello all’apertura/.test(document.body.textContent)
+    && /Thread CPU/.test(document.body.textContent)));
+  await page.evaluate(()=>document.querySelector('.offline-light').scrollIntoView()); await page.waitForTimeout(200);
+  await page.screenshot({path:path.join(shotDir,'velocita-precisa.png')});
+  const promptSnap = await page.evaluate(async ()=>{
+    await window.MiaOffline.chat({model:'gemma3-1b-it-q4_k_m',systemPrompt:'',temperature:0.7},[{role:'user',content:'Ciao'}],()=>{});
+    return window.__lightState.chats.at(-1);
+  });
+  console.log('prompt snello snapshot =', promptSnap.system==='Sei Mia, un’assistente personale. Rispondi in italiano, in modo chiaro e breve. Senza internet né strumenti: per dati aggiornati, GitHub o azioni suggerisci un modello cloud.'
+    && promptSnap.context===1536 && promptSnap.maxTokens===256 && promptSnap.threads===0);
+  await page.evaluate(async ()=>{
+    // Modello caldo: già avviato, nuova chat non ricarica.
+    const before=window.__lightState.starts.length;
+    await window.MiaOffline.chat({model:'gemma3-1b-it-q4_k_m',systemPrompt:'',temperature:0.7},[{role:'user',content:'Ancora'}],()=>{});
+    window.__warmStarts=window.__lightState.starts.length-before;
+  });
+  console.log('modello caldo niente ricarica =', await page.evaluate(()=>window.__warmStarts===0));
+  await page.click('[data-offline-threads="4"]'); await page.waitForTimeout(800);
+  console.log('cambio thread riavvia =', await page.evaluate(()=>
+    window.__lightState.starts.at(-1).threads===4
+    && document.querySelector('[data-offline-threads="4"]').getAttribute('aria-pressed')==='true'
+    && JSON.parse(localStorage.getItem('miaai_offline_prefs')).threads===4));
+  await page.evaluate(()=>{
+    const m=JSON.parse(localStorage.getItem('miaai_offline_metrics')||'{}');
+    m['gemma3-1b-it-q4_k_m'].cpu.threads={'0':{tokensPerSecond:10},'4':{tokensPerSecond:14},'6':{tokensPerSecond:12}};
+    localStorage.setItem('miaai_offline_metrics',JSON.stringify(m));
+    window.MiaOffline.render();
+  });
+  console.log('consiglio thread dai dati =', await page.evaluate(()=>
+    /Consiglio dai tuoi dati: 4 thread è il più veloce misurato/.test(document.querySelector('[data-offline-model="gemma3-1b-it-q4_k_m"]').textContent)));
+  // Render throttle: raffica di pezzi -> pochi aggiornamenti, finale intero.
+  const throttle = await page.evaluate(async ()=>{
+    const shown=[];
+    const orig=window.__miaOfflinePlugin.chat;
+    window.__miaOfflinePlugin.chat=async(o)=>{ for(let i=0;i<20;i++) o.onToken('parola'+i+' '); return {text:'finale autorevole',tokenCount:20,streamed:true}; };
+    const out=await window.MiaOffline.chat({model:'gemma3-1b-it-q4_k_m',systemPrompt:'',temperature:0.7},[{role:'user',content:'Vai'}],t=>shown.push(t));
+    window.__miaOfflinePlugin.chat=orig;
+    return {shown:shown.length,last:shown.at(-1),out:out.text};
+  });
+  console.log('render throttle 100ms =', throttle.shown<=4 && throttle.last==='finale autorevole' && throttle.out==='finale autorevole',
+    '| aggiornamenti =', throttle.shown);
+  // Preload all'apertura: provider offline + modello pronto -> un solo avvio.
+  const ctx3 = await b.newContext({viewport:{width:390,height:844}});
+  const page3 = await ctx3.newPage(); page3.on('pageerror',e=>errs.push(e.message));
+  await page3.addInitScript(() => {
+    localStorage.setItem('miaai_offline_hidden_models','[]');
+    localStorage.setItem('miaai_v1_settings', JSON.stringify({provider:'offline',profiles:{offline:{model:'gemma3-1b-it-q4_k_m'}},agentEnabled:true,toolPreset:'tutti',autoFallback:false,favorites:[],theme:'dark',temperature:0.7}));
+    const state={loaded:null,starts:0};
+    window.__preloadState=state;
+    window.__miaOfflinePlugin={
+      info:async()=>({models:{'gemma3-1b-it-q4_k_m':{downloaded:true,path:'/tmp/gemma.gguf'}}}),
+      addListener:async()=>({remove:async()=>{}}),
+      startModel:async(o)=>{ state.starts++; state.loaded=o.id; return {mode:'cpu'}; },
+      stopModel:async()=>{ state.loaded=null; return {}; },
+      loadedModels:async()=>state.loaded?[state.loaded]:[],
+      loadedId:()=>state.loaded,
+      chat:async()=>({text:'ok',tokenCount:1}), stop:()=>{}
+    };
+  });
+  await page3.goto('http://localhost:8179/'); await page3.waitForTimeout(900);
+  await page3.evaluate(()=>window.MiaOffline.openManager()); await page3.waitForTimeout(300);
+  console.log('preload apertura un solo avvio =', await page3.evaluate(()=>
+    window.__preloadState.starts===1 && window.MiaOffline.loadedModelId()==='gemma3-1b-it-q4_k_m'
+    && /Avviato in memoria/.test(document.querySelector('[data-offline-model="gemma3-1b-it-q4_k_m"]').textContent)));
+  await ctx3.close();
 
   // Temi restano: Oceano da selettore, persistenza, Aurora contrasto.
   await page.evaluate(()=>{ window.MiaOffline.closeManager(false); });

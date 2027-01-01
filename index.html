@@ -559,6 +559,15 @@
           <strong id="offlineLightTitle">Modo leggero · CPU</strong>
           <p>Gemma 3 1B è il consigliato. Contesto 1536 token, risposta massimo 256 token e testo a pezzi mentre scrive: meno memoria, meno attesa, niente blocchi GPU. I Qwen sono in <b>Modelli nascosti</b> per chi inizia; con <b>Mostra</b> tornano nel catalogo e i file restano sul telefono.</p>
           <p class="offline-light-status" id="offlineLightStatus" role="status"></p>
+          <label class="offline-pref"><input type="checkbox" id="offlinePreload"> <span><b>Prepara modello all’apertura</b><br><small>Solo se il modello offline è già scelto e scaricato: prima risposta più pronta, usa RAM finché Mia è aperta. Ferma modello libera la memoria.</small></span></label>
+          <div class="offline-pref offline-pref-threads"><span><b>Thread CPU</b><br><small>Più thread non sempre vuol dire più veloce: prova Automatico, 4, 6 e 8 con la stessa domanda, Mia salva i token/s e ti consiglia dai dati. Il cambio riavvia il modello avviato.</small></span>
+            <div class="offline-threads" role="group" aria-label="Thread CPU">
+              <button type="button" class="btn ghost" data-offline-threads="0" aria-pressed="true">Automatico</button>
+              <button type="button" class="btn ghost" data-offline-threads="4" aria-pressed="false">4</button>
+              <button type="button" class="btn ghost" data-offline-threads="6" aria-pressed="false">6</button>
+              <button type="button" class="btn ghost" data-offline-threads="8" aria-pressed="false">8</button>
+            </div>
+          </div>
         </div>
       </section>
       <div id="offlineCatalog"></div>
