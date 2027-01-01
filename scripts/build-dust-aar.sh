@@ -5,15 +5,13 @@
 # (verificato in android/build.gradle del pacchetto npm). In quel codice
 # nativeTokenize chiama llama_tokenize(..., parse_special=false): i marcatori
 # costruiti da Mia (<|im_start|> ecc.) non diventano token speciali veri.
-# Qui compiliamo lo stesso commit con parse_special=true, conversione
-# UTF-8 corretta in ingresso/uscita JNI e backend Vulkan acceso
-# (GGML_VULKAN=ON: a monte è OFF, quindi nGpuLayers=-1 da solo non
-# userebbe nessuna GPU). L'NDK 27 ha gli header C Vulkan ma non
-# vulkan/vulkan.hpp (binding C++ richiesto da ggml-vulkan.cpp, CI #171):
-# gli header arrivano da KhronosGroup/Vulkan-Headers a commit fissato
-# con SHA-256 verificata, passati a CMake come Vulkan_INCLUDE_DIR.
-# Se una patch non si applica
-# esattamente, la build FALLISCE: mai un AAR mezzo patchato in silenzio.
+# Qui compiliamo lo stesso commit con parse_special=true e conversione
+# UTF-8 corretta in ingresso/uscita JNI. Backend Vulkan SPENTO
+# (GGML_VULKAN=OFF, come a monte): sul Redmi la GPU bloccava la risposta
+# per 80 s (2027-01-01), Mia usa solo CPU (nGpuLayers=0) e l'APK torna
+# leggero (~10 MB invece di ~18 MB). Niente header Khronos né glslc.
+# Se una patch non si applica esattamente, la build FALLISCE: mai un AAR
+# mezzo patchato in silenzio.
 set -euo pipefail
 
 # Versioni fissate (commit, non branch/tag mobili).
@@ -26,15 +24,6 @@ DUST_SWIFT_REPO="https://github.com/rogelioRuiz/dust-llm-swift.git"
 # fratello contemporaneo verificabile. CMake legge llama.cpp da qui.
 DUST_SWIFT_COMMIT="b614c57ed73c318170048d99a20be2002c28f691"
 LLAMA_CPP_COMMIT="4d828bd1ab52773ba9570cc008cf209eb4a8b2f5"    # submodule in dust-llm-swift
-# Header Vulkan C+C++ ufficiali Khronos, versione 1.4.341 (gennaio 2026,
-# coeva al llama.cpp pinnato del 2026-03-02; ggml-vulkan richiede
-# VK_HEADER_VERSION >= 301 per il dispatcher nuovo). Licenza
-# Apache-2.0 OR MIT negli header. Commit e SHA-256 dei due file chiave
-# fissati: se cambiano, la build FALLISCE invece di compilare altro.
-VULKAN_HEADERS_REPO="https://github.com/KhronosGroup/Vulkan-Headers.git"
-VULKAN_HEADERS_COMMIT="b5c8f996196ba4aa6d8f97e52b5d3b6e70f7e4e2"  # tag v1.4.341
-VULKAN_HPP_SHA256="704c9abb07352598a1596adb20e971fd6b086243be649fdf2e9c666c22564794"
-VULKAN_CORE_SHA256="03964df1e28a162285726ec7cf9098e5e0271cb1df21933e7bfef9f6fa08937f"
 NDK_VERSION="27.0.12077973"
 CMAKE_VERSION="3.22.1"
 
@@ -45,9 +34,9 @@ WORK_DIR="${RUNNER_TEMP:-/tmp}/mia-dust-aar-src"
 SCRIPT_SHA="$(sha256sum "$0" | awk '{print $1}')"
 
 meta_attesa() {
-  printf 'kotlin=%s\nswift=%s\nllama=%s\nvulkan-headers=%s\nndk=%s\ncmake=%s\nscript=%s\n' \
+  printf 'kotlin=%s\nswift=%s\nllama=%s\nvulkan=off\nndk=%s\ncmake=%s\nscript=%s\n' \
     "$DUST_KOTLIN_COMMIT" "$DUST_SWIFT_COMMIT" "$LLAMA_CPP_COMMIT" \
-    "$VULKAN_HEADERS_COMMIT" "$NDK_VERSION" "$CMAKE_VERSION" "$SCRIPT_SHA"
+    "$NDK_VERSION" "$CMAKE_VERSION" "$SCRIPT_SHA"
 }
 
 if [ -f "$AAR_OUT" ] && [ -f "$META_OUT" ] && [ "$(cat "$META_OUT")" = "$(meta_attesa)" ]; then
@@ -73,42 +62,9 @@ git -C "$WORK_DIR/dust-llm-swift" submodule update -q --init --depth 1 native/ll
 test "$(git -C "$WORK_DIR/dust-llm-swift/native/llama.cpp" rev-parse HEAD)" = "$LLAMA_CPP_COMMIT"
 grep -q "Apache License" "$WORK_DIR/dust-llm-kotlin/LICENSE"
 grep -q "Apache License" "$WORK_DIR/dust-llm-swift/LICENSE"
-clone_pin "$VULKAN_HEADERS_REPO" "$VULKAN_HEADERS_COMMIT" "$WORK_DIR/vulkan-headers"
-VULKAN_INCLUDE_DIR="$WORK_DIR/vulkan-headers/include"
-for coppia in "vulkan/vulkan.hpp $VULKAN_HPP_SHA256" "vulkan/vulkan_core.h $VULKAN_CORE_SHA256"; do
-  set -- $coppia
-  if [ ! -f "$VULKAN_INCLUDE_DIR/$1" ] || \
-     [ "$(sha256sum "$VULKAN_INCLUDE_DIR/$1" | awk '{print $1}')" != "$2" ]; then
-    echo "PATCH DUST FALLITA: header Vulkan $1 assente o SHA-256 diversa dal pin" >&2
-    exit 1
-  fi
-done
-grep -q "#define VK_HEADER_VERSION 341" "$VULKAN_INCLUDE_DIR/vulkan/vulkan_core.h"
-grep -q "Apache-2.0" "$VULKAN_INCLUDE_DIR/vulkan/vulkan.hpp"
-echo "MIA_DUST_AAR_PATCHATO vulkan-headers=$VULKAN_HEADERS_COMMIT include=$VULKAN_INCLUDE_DIR"
-
-# glslc serve a ggml-vulkan per compilare gli shader: sta nell'NDK
-# (shader-tools). Senza, la build deve fallire, non produrre un AAR CPU.
-SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
-GLSLC=""
-for cand in "$SDK_ROOT/ndk/$NDK_VERSION/shader-tools/linux-x86_64/glslc" \
-            "$SDK_ROOT/ndk/$NDK_VERSION/shader-tools/darwin-x86_64/glslc"; do
-  if [ -n "$SDK_ROOT" ] && [ -x "$cand" ]; then GLSLC="$cand"; break; fi
-done
-if [ -z "$GLSLC" ]; then
-  if [ "${MIA_DUST_AAR_PATCH_ONLY:-}" = "1" ]; then
-    GLSLC="/percorso/ndk/shader-tools/glslc"
-    echo "MIA_DUST_AAR_PATCHATO patch-only: glslc NDK non trovato qui, uso segnaposto $GLSLC"
-  else
-    echo "PATCH DUST FALLITA: glslc non trovato nell'NDK $NDK_VERSION (SDK_ROOT=$SDK_ROOT)" >&2
-    exit 1
-  fi
-fi
-echo "MIA_DUST_AAR_PATCHATO glslc=$GLSLC"
-
-python3 - "$WORK_DIR/dust-llm-kotlin" "$NDK_VERSION" "$CMAKE_VERSION" "$GLSLC" "$VULKAN_INCLUDE_DIR" <<'PY'
+python3 - "$WORK_DIR/dust-llm-kotlin" "$NDK_VERSION" "$CMAKE_VERSION" <<'PY'
 import pathlib, sys
-root = pathlib.Path(sys.argv[1]); ndk, cmake, glslc, vk_include = sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]
+root = pathlib.Path(sys.argv[1]); ndk, cmake = sys.argv[2], sys.argv[3]
 jni = root / "src/main/cpp/llama_jni.cpp"
 s = jni.read_text()
 
@@ -205,32 +161,28 @@ nuovo_cmake = "        cmake {\n            version '%s'\n            path file(
 if g.count(vecchio_cmake) != 1:
     raise SystemExit("PATCH DUST FALLITA: blocco cmake in build.gradle Dust non trovato esattamente una volta")
 g = g.replace(vecchio_cmake, nuovo_cmake, 1)
-# 5) Backend Vulkan acceso + glslc dell'NDK per gli shader + header
-# Khronos pinnati: Vulkan_INCLUDE_DIR già in cache fa sì che
-# find_package(Vulkan) di ggml usi questi header (con vulkan.hpp) e
-# non quelli C-only dell'NDK; libreria e glslc restano dell'NDK.
-g = gradle.read_text()
-vecchi_arg = 'arguments "-DANDROID_STL=c++_shared"'
-if g.count(vecchi_arg) != 1:
-    raise SystemExit("PATCH DUST FALLITA: arguments CMake in build.gradle Dust non trovati esattamente una volta")
-g = g.replace(vecchi_arg, 'arguments "-DANDROID_STL=c++_shared", "-DVulkan_GLSLC_EXECUTABLE=%s", "-DVulkan_INCLUDE_DIR=%s"' % (glslc, vk_include), 1)
-gradle.write_text(g)
+# 5) Backend Vulkan spento, dichiarato: a monte è già OFF; se un pin
+# futuro lo accendesse, qui torna OFF invece di gonfiare l'APK e
+# bloccare il Redmi. Nessun argomento Vulkan/glslc/header in Gradle.
 cmake_file = root / "src/main/cpp/CMakeLists.txt"
 c = cmake_file.read_text()
-if c.count("set(GGML_VULKAN OFF") != 1:
-    raise SystemExit("PATCH DUST FALLITA: GGML_VULKAN OFF non trovato esattamente una volta in CMakeLists.txt")
-c = c.replace("set(GGML_VULKAN OFF", "set(GGML_VULKAN ON", 1)
+if c.count("set(GGML_VULKAN OFF") + c.count("set(GGML_VULKAN ON") != 1:
+    raise SystemExit("PATCH DUST FALLITA: GGML_VULKAN non trovato esattamente una volta in CMakeLists.txt")
+c = c.replace("set(GGML_VULKAN ON", "set(GGML_VULKAN OFF", 1)
 cmake_file.write_text(c)
-print("PATCH DUST applicata: parse_special=true x2, UTF-8 ingresso/uscita, Vulkan ON, NDK/CMake pinnati")
+if "Vulkan_" in g or "vulkan" in g.lower():
+    raise SystemExit("PATCH DUST FALLITA: argomenti Vulkan inattesi in build.gradle Dust")
+gradle.write_text(g)
+print("PATCH DUST applicata: parse_special=true x2, UTF-8 ingresso/uscita, Vulkan OFF (solo CPU), NDK/CMake pinnati")
 PY
 
 if [ "${MIA_DUST_AAR_PATCH_ONLY:-}" = "1" ]; then
   grep -c "add_special, true" "$WORK_DIR/dust-llm-kotlin/src/main/cpp/llama_jni.cpp"
-  grep -q "set(GGML_VULKAN ON" "$WORK_DIR/dust-llm-kotlin/src/main/cpp/CMakeLists.txt"
-  grep -q "Vulkan_GLSLC_EXECUTABLE" "$WORK_DIR/dust-llm-kotlin/build.gradle"
-  grep -q "Vulkan_INCLUDE_DIR=$VULKAN_INCLUDE_DIR" "$WORK_DIR/dust-llm-kotlin/build.gradle"
-  test -f "$VULKAN_INCLUDE_DIR/vulkan/vulkan.hpp"
-  echo "MIA_DUST_AAR_PATCHATO vulkan=ON glslc=$GLSLC header=Khronos-1.4.341"
+  grep -q "set(GGML_VULKAN OFF" "$WORK_DIR/dust-llm-kotlin/src/main/cpp/CMakeLists.txt"
+  if grep -qi "vulkan" "$WORK_DIR/dust-llm-kotlin/build.gradle"; then
+    echo "PATCH DUST FALLITA: Vulkan in build.gradle Dust" >&2; exit 1
+  fi
+  echo "MIA_DUST_AAR_PATCHATO vulkan=OFF cpu-only"
   echo "MIA_DUST_AAR_PATCHATO patch-only ok (niente build AAR)"
   exit 0
 fi
@@ -244,18 +196,18 @@ AAR_SRC="$(find build/outputs/aar -name '*.aar' | sort | head -n 1)"
 test -n "$AAR_SRC" && test -f "$AAR_SRC"
 # L'AAR deve contenere la libreria nativa arm64 patchata.
 unzip -l "$AAR_SRC" | grep -q "jni/arm64-v8a/libllama_jni.so"
-# Prova che il backend Vulkan è davvero dentro la .so (simboli ggml_vulkan
-# e dipendenza libvulkan), non solo acceso in CMake.
+# Prova che il backend Vulkan NON è dentro la .so: niente simboli
+# ggml_vulkan né dipendenza libvulkan (APK leggero, solo CPU).
 SO_TMP="$(mktemp -d)"
 unzip -q -o "$AAR_SRC" "jni/arm64-v8a/libllama_jni.so" -d "$SO_TMP"
-if ! strings "$SO_TMP/jni/arm64-v8a/libllama_jni.so" | grep -q "ggml_vulkan"; then
-  echo "PATCH DUST FALLITA: simboli ggml_vulkan assenti nella .so" >&2; exit 1
+if strings "$SO_TMP/jni/arm64-v8a/libllama_jni.so" | grep -q "ggml_vulkan"; then
+  echo "PATCH DUST FALLITA: simboli ggml_vulkan presenti nella .so" >&2; exit 1
 fi
-if ! strings "$SO_TMP/jni/arm64-v8a/libllama_jni.so" | grep -q "libvulkan.so"; then
-  echo "PATCH DUST FALLITA: dipendenza libvulkan.so assente nella .so" >&2; exit 1
+if strings "$SO_TMP/jni/arm64-v8a/libllama_jni.so" | grep -q "libvulkan.so"; then
+  echo "PATCH DUST FALLITA: dipendenza libvulkan.so presente nella .so" >&2; exit 1
 fi
 rm -rf "$SO_TMP"
-echo "MIA_DUST_AAR_PATCHATO vulkan=nella-so ggml_vulkan+libvulkan.so"
+echo "MIA_DUST_AAR_PATCHATO vulkan=assente-dalla-so cpu-only"
 cp "$AAR_SRC" "$AAR_OUT"
 meta_attesa > "$META_OUT"
 echo "MIA_DUST_AAR_PATCHATO cache=miss percorso=$AAR_OUT sha256=$(sha256sum "$AAR_OUT" | awk '{print $1}')"

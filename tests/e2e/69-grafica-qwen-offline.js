@@ -10,6 +10,7 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
   const page = await ctx.newPage(); const errs=[]; page.on('pageerror', e => errs.push(e.message));
   page.on('dialog', d => d.accept());
   await page.addInitScript(() => {
+    localStorage.setItem('miaai_offline_hidden_models','[]'); // utente esistente: scelta salvata rispettata
     localStorage.setItem('miaai_v1_settings', JSON.stringify({provider:'gemini',profiles:{gemini:{apiKey:'k',model:'gemini-3.6-flash'}},agentEnabled:true,toolPreset:'tutti',autoFallback:false,favorites:[{provider:'gemini',model:'gemini-3.6-flash'}],theme:'dark',temperature:0.7}));
     const listeners = {};
     const state = { downloaded: {}, downloads: [], chats: [], deleted: [], notifRequests: 0, partial: {}, attempts: {}, loaded: null, starts: [], stops: [] };
@@ -81,7 +82,7 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
   await page.fill('#input','Ciao, funziono senza internet?');
   await page.click('#sendBtn');
   await page.waitForSelector('.msg.assistant .bubble:has-text("Ciao offline")', {timeout:8000});
-  console.log('chat offline risposta intera = true | contesto =', await page.evaluate(()=>window.__offlineState.chats[0].context),
+  console.log('chat offline streaming = true | contesto =', await page.evaluate(()=>window.__offlineState.chats[0].context), '| max token =', await page.evaluate(()=>window.__offlineState.chats[0].maxTokens),
     '| no_think =', await page.evaluate(()=>window.__offlineState.chats[0].system.includes('/no_think')));
 
   console.log('prompt anti-loop =', await page.evaluate(()=>{
@@ -117,7 +118,7 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
     try { await window.MiaOffline.chat({model:'qwen3-1.7b-q4_k_m',systemPrompt:'',temperature:0.7},[{role:'user',content:'Ciao'}],()=>{}); }
     catch(e){ err2=e.message; }
     pl.chat=orig; delete window.__miaOfflineFirstTokenMs;
-    return [shown.some(t=>/Genero la risposta con Qwen3 1\.7B già avviato in memoria.* [1-9] s/.test(t)), err.includes('non ha iniziato a rispondere'), err2.includes('native boom 42')].join(',');
+    return [shown.some(t=>/Genero la risposta con Qwen3 1\.7B già avviato in memoria.* [1-9] s/.test(t)), err.includes('non ha prodotto testo'), err2.includes('native boom 42')].join(',');
   }));
 
   // Errore offline con parole «timeout/network»: UN tentativo, un errore vero, indicatore mai salvato.

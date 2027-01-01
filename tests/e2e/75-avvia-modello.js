@@ -12,6 +12,7 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
   const page = await ctx.newPage(); const errs=[]; page.on('pageerror',e=>errs.push(e.message));
   page.on('dialog', d => d.accept());
   await page.addInitScript(() => {
+    localStorage.setItem('miaai_offline_hidden_models','[]'); // utente esistente: scelta salvata rispettata
     localStorage.setItem('miaai_v1_settings', JSON.stringify({provider:'gemini',profiles:{gemini:{apiKey:'k',model:'gemini-3.6-flash'}},agentEnabled:true,toolPreset:'tutti',autoFallback:false,favorites:[],theme:'dark',temperature:0.7}));
     const state = { loaded:null, starts:[], stops:[], failNext:false };
     window.__avviaState = state;
@@ -48,7 +49,7 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
   await page.screenshot({path:'../../mia-grafica-qwen/caricamento-modello.png'});
   await page.waitForTimeout(1100);
   const secs = await page.evaluate(()=>document.querySelector('[data-loading-seconds]')?.textContent||'');
-  console.log('caricamento visibile =', /Carico Gemma 3 1B nella memoria/.test(loading1) && /non dice la percentuale/.test(loading1) && /non permette di annullare/.test(loading1),
+  console.log('caricamento visibile =', /Carico Gemma 3 1B nella memoria/.test(loading1) && /non dice la percentuale/.test(loading1) && /Ferma caricamento/.test(loading1),
     '| secondi avanzano =', secs);
   await page.waitForTimeout(900);
   console.log('avviato in memoria =', await page.evaluate(()=>document.querySelector('[data-offline-model="gemma3-1b-it-q4_k_m"]').textContent.includes('Avviato in memoria')),

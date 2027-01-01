@@ -554,17 +554,12 @@
       <button type="button" class="icon-btn" id="closeOfflineManager" aria-label="Chiudi gestore modelli">✕</button>
     </div>
     <div class="sheet-body offline-manager-body">
-      <section class="offline-gpu" aria-labelledby="offlineGpuTitle">
+      <section class="offline-light" aria-labelledby="offlineLightTitle">
         <div>
-          <strong id="offlineGpuTitle">Accelerazione GPU</strong>
-          <p>Prova la GPU del telefono (Vulkan): può rispondere più veloce, ma consumare più batteria e scaldare di più. Spenta = CPU sicura. GPU da verificare sul tuo Redmi: se fallisce, Mia torna da sola alla CPU.</p>
-          <p class="offline-gpu-status" id="offlineGpuStatus" role="status"></p>
+          <strong id="offlineLightTitle">Modo leggero · CPU</strong>
+          <p>Gemma 3 1B è il consigliato. Contesto 1536 token, risposta massimo 256 token e testo a pezzi mentre scrive: meno memoria, meno attesa, niente blocchi GPU. I Qwen sono in <b>Modelli nascosti</b> per chi inizia; con <b>Mostra</b> tornano nel catalogo e i file restano sul telefono.</p>
+          <p class="offline-light-status" id="offlineLightStatus" role="status"></p>
         </div>
-        <label class="offline-gpu-switch">
-          <input type="checkbox" id="offlineGpu">
-          <span aria-hidden="true"></span>
-          <b>GPU</b>
-        </label>
       </section>
       <div id="offlineCatalog"></div>
       <section class="offline-custom" aria-labelledby="offlineCustomTitle">

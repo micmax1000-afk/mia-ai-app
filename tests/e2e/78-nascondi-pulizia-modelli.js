@@ -62,7 +62,7 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
   await page.click(qwen+' [data-offline-act="hide"]'); await page.waitForTimeout(350);
   console.log('nascosto sparisce file resta =', await page.evaluate(()=>!document.querySelector('[data-offline-model="qwen3-0.6b-q4_k_m"]')
     && window.MiaOffline.isReady('qwen3-0.6b-q4_k_m')
-    && document.querySelector('[data-offline-category="Consigliati"] .offline-count').textContent==='1'
+    && document.querySelector('[data-offline-category="Consigliati"] .offline-count').textContent==='2'
     && document.body.textContent.includes('Modelli nascosti (1)')
     && JSON.parse(localStorage.getItem('miaai_offline_hidden_models')).includes('qwen3-0.6b-q4_k_m')));
 
@@ -77,7 +77,7 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
   console.log('screenshot nascosti = true');
   await page.click('[data-offline-hidden-model="qwen3-0.6b-q4_k_m"] [data-offline-act="show"]'); await page.waitForTimeout(350);
   console.log('mostra rimette scheda =', await page.evaluate(()=>!!document.querySelector('[data-offline-model="qwen3-0.6b-q4_k_m"]')
-    && document.querySelector('[data-offline-category="Consigliati"] .offline-count').textContent==='2'
+    && document.querySelector('[data-offline-category="Consigliati"] .offline-count').textContent==='3'
     && !document.querySelector('[data-offline-hidden]')));
 
   // Nascondi modello attivo/avviato: ferma prima, selezione al cloud.
