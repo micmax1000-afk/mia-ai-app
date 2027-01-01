@@ -8,6 +8,7 @@
   const LS = 'miaai_offline_models';
   const LS_CUSTOM = 'miaai_offline_custom_models';
   const LS_HIDDEN = 'miaai_offline_hidden_models';
+  const LS_GPU = 'miaai_offline_gpu';
   // Modelli rimossi dal catalogo su richiesta del proprietario (2026-12-31):
   // restano solo id/nome/dimensione per rilevare file già scaricati e
   // proporne la pulizia con conferma. Mai cancellazione automatica.
@@ -72,6 +73,13 @@
   let loadingTick = null;
   let fileOp = null; // { id, kind: 'export'|'import', received, total }
   let hiddenOpen = false;
+  let loadedMode = null; // 'cpu' | 'gpu' del modello in memoria
+  let lastLoad = null; // { id, mode, seconds }
+  let lastAnswer = null; // { id, mode, seconds, tokens, tokensPerSecond }
+  function gpuEnabled() { try { return localStorage.getItem(LS_GPU) === '1'; } catch (_) { return false; } }
+  function setGpuEnabled(v) { try { localStorage.setItem(LS_GPU, v ? '1' : '0'); } catch (_) {} }
+  function modeLabel(mode) { return mode === 'gpu' ? 'GPU automatica' : 'CPU'; }
+  function fmtSecs(n) { return (Math.round(n * 10) / 10).toFixed(1).replace('.', ',') + ' s'; }
 
   const $ = (s) => document.querySelector(s);
   function customModels() {
@@ -208,6 +216,7 @@
     if (dustAdapterCache) return dustAdapterCache;
     const paths = {};
     let loadedId = null;
+    let loadedModeNative = null;
     const descriptor = (m, url) => ({ id: m.id, name: m.name, format: 'gguf', sizeBytes: m.bytes || 0, version: '1', url: url || m.url, sha256: m.sha256 || '', quantization: m.quant });
     async function registerAll() { for (const m of allModels()) { if (m.url) await Serve.registerModel({ descriptor: descriptor(m) }); } }
     dustAdapterCache = {
@@ -321,7 +330,7 @@
         try { await Serve.cancelDownload({ modelId: o.id }); } catch (_) {}
       },
       async deleteModel(o) {
-        if (loadedId === o.id) { try { await LLM.unloadModel({ modelId: o.id }); } catch (_) {} loadedId = null; }
+        if (loadedId === o.id) { try { await LLM.unloadModel({ modelId: o.id }); } catch (_) {} loadedId = null; loadedModeNative = null; }
         delete paths[o.id];
         const dl = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.MiaDownload;
         if (dl && dl.deleteFiles) { try { await dl.deleteFiles({ id: o.id }); } catch (_) {} }
@@ -351,20 +360,24 @@
         const m = byId(o.id);
         if (!paths[o.id]) { const inf = await this.info(); if (inf.models[o.id]) paths[o.id] = inf.models[o.id].path; }
         if (!paths[o.id]) throw new Error('model file not found');
-        if (loadedId === o.id) return { alreadyLoaded: true };
-        // Un solo modello in memoria: il precedente viene scaricato davvero
-        // (unloadModel Dust) prima di caricare il nuovo.
-        if (loadedId) { try { await LLM.unloadModel({ modelId: loadedId }); } catch (_) {} loadedId = null; }
+        const mode = o.gpu ? 'gpu' : 'cpu';
+        if (loadedId === o.id && loadedModeNative === mode) return { alreadyLoaded: true, mode };
+        // Un solo modello in memoria: il precedente (o lo stesso in altra
+        // modalità CPU/GPU) viene scaricato davvero prima di ricaricare.
+        if (loadedId) { try { await LLM.unloadModel({ modelId: loadedId }); } catch (_) {} loadedId = null; loadedModeNative = null; }
         await LLM.loadModel({ descriptor: descriptor(m, paths[o.id]),
         // Il motore legge tutto il prompt in una sola volta: se il batch è
         // più piccolo del prompt, llama.cpp chiude l'app (ggml_abort).
-        config: { contextSize: o.context || 2048, batchSize: o.context || 2048, nGpuLayers: 0 }, priority: 1 });
+        // nGpuLayers -1 = GPU automatica Vulkan (backend compilato
+        // nell'AAR patchato), 0 = solo CPU.
+        config: { contextSize: o.context || 2048, batchSize: o.context || 2048, nGpuLayers: o.gpu ? -1 : 0 }, priority: 1 });
         loadedId = o.id;
-        return { alreadyLoaded: false };
+        loadedModeNative = mode;
+        return { alreadyLoaded: false, mode };
       },
       async startModel(o) { return this.ensureLoaded(o); },
       async stopModel(o) {
-        if (loadedId === o.id) { await LLM.unloadModel({ modelId: o.id }); loadedId = null; }
+        if (loadedId === o.id) { await LLM.unloadModel({ modelId: o.id }); loadedId = null; loadedModeNative = null; }
         return { stopped: true };
       },
       async loadedModels() {
@@ -372,11 +385,12 @@
           const out = await LLM.listLoadedModels();
           const ids = (out && out.modelIds) || [];
           if (ids.length) loadedId = ids[0];
-          else if (loadedId && !ids.includes(loadedId)) loadedId = null;
+          else if (loadedId && !ids.includes(loadedId)) { loadedId = null; loadedModeNative = null; }
           return ids;
         } catch (_) { return loadedId ? [loadedId] : []; }
       },
       loadedId() { return loadedId; },
+      loadedMode() { return loadedModeNative; },
       async chat(o) {
         const m = byId(o.id);
         await this.ensureLoaded(o);
@@ -405,7 +419,7 @@
         const prompt = buildPrompt(m, messages) + (m.think ? '<think>\n\n</think>\n\n' : '');
         const result = await LLM.generate({ modelId: o.id, prompt, maxTokens: 384, sampler });
         const text = cleanOutput(result && result.text);
-        return { text, loop: detectLoop(text) };
+        return { text, loop: detectLoop(text), tokenCount: Number(result && result.tokenCount) || 0 };
       },
       stop() { if (loadedId) LLM.cancelGeneration({ modelId: loadedId }).catch(() => {}); }
     };
@@ -450,6 +464,8 @@
         const ids = await pl.loadedModels().catch(() => []);
         loadedModelId = ids && ids.length ? ids[0] : (pl.loadedId ? pl.loadedId() : loadedModelId);
       } else if (pl.loadedId) loadedModelId = pl.loadedId();
+      if (pl.loadedMode) loadedMode = pl.loadedMode();
+      if (!loadedModelId) loadedMode = null;
       // Selezione rimasta su un modello rimosso dal catalogo o nascosto:
       // passa a Gemma/cloud senza toccare i file. Un rimosso/nascosto
       // avviato viene fermato, mai eliminato in silenzio.
@@ -513,7 +529,7 @@
     const active = api && api.settings.provider === 'offline' ? visibleModels().find((m) => m.id === api.profile('offline').model) || null : null;
     const loaded = loadedModelId ? byId(loadedModelId) : null;
     el.textContent = active
-      ? 'In uso: ' + active.name + (loaded && loaded.id === active.id ? ' · avviato in memoria' : ' · tocca Avvia modello per caricarlo in memoria') + ' · senza internet.'
+      ? 'In uso: ' + active.name + (loaded && loaded.id === active.id ? ' · avviato in memoria (' + modeLabel(loadedMode || (gpuEnabled() ? 'gpu' : 'cpu')) + ')' : ' · tocca Avvia modello per caricarlo in memoria') + ' · senza internet.'
       : ready.length
         ? ready.length + (ready.length === 1 ? ' modello pronto' : ' modelli pronti') + ' sul telefono: ' + ready.map((m) => m.name).join(', ') + '.'
         : 'Chat e Robottino senza internet e senza chiave. Il download parte solo se tocchi Scarica.';
@@ -565,6 +581,7 @@
     const isLoaded = loadedModelId === m.id;
     if (isLoading) badge('Caricamento…', 'strong');
     else if (isLoaded) badge('Avviato in memoria', 'strong');
+    if (isLoading || isLoaded) badge(modeLabel(isLoaded ? (loadedMode || 'cpu') : (loadingModel.mode || 'cpu')));
     if (active && !isLoaded && !isLoading) badge('Scelto in chat');
     else if (ready && !isLoaded && !isLoading) badge('Pronto');
     else if (isDownloading) badge('In download');
@@ -609,13 +626,22 @@
       bar.innerHTML = '<i></i>';
       const t = document.createElement('p');
       t.className = 'offline-status offline-loading-status';
-      t.innerHTML = '<span class="offline-spinner" aria-hidden="true"></span> Carico ' + m.name + ' nella memoria… <strong data-loading-seconds>' +
+      t.innerHTML = '<span class="offline-spinner" aria-hidden="true"></span> Carico ' + m.name + ' nella memoria (' + modeLabel(loadingModel.mode || 'cpu') + ')… <strong data-loading-seconds>' +
         Math.max(0, Math.round((Date.now() - loadingModel.startedAt) / 1000)) + ' s</strong><br>Il motore non dice la percentuale e non permette di annullare il caricamento: aspetta qualche secondo.';
       card.append(bar, t);
     } else if (isLoaded) {
       const t = document.createElement('p');
       t.className = 'offline-status';
-      t.textContent = 'Avviato e pronto in memoria: la prima risposta in chat parte senza ricaricarlo. Ferma modello libera la memoria.';
+      t.textContent = 'Avviato e pronto in memoria (' + modeLabel(loadedMode || 'cpu') + '): la prima risposta in chat parte senza ricaricarlo. Ferma modello libera la memoria.';
+      card.appendChild(t);
+    }
+    if ((lastLoad && lastLoad.id === m.id) || (lastAnswer && lastAnswer.id === m.id)) {
+      const t = document.createElement('p');
+      t.className = 'offline-status offline-metrics';
+      const parts = [];
+      if (lastLoad && lastLoad.id === m.id) parts.push('Ultimo caricamento ' + modeLabel(lastLoad.mode) + ': ' + fmtSecs(lastLoad.seconds));
+      if (lastAnswer && lastAnswer.id === m.id) parts.push('Ultima risposta ' + modeLabel(lastAnswer.mode) + ': ' + fmtSecs(lastAnswer.seconds) + (lastAnswer.tokensPerSecond ? ' · circa ' + Math.round(lastAnswer.tokensPerSecond) + ' token/s' : ''));
+      t.textContent = parts.join(' · ') + '. Confronta CPU e GPU con la stessa domanda.';
       card.appendChild(t);
     }
     if (fileOp && fileOp.id === m.id) {
@@ -694,8 +720,22 @@
     card.appendChild(hideRow);
     return card;
   }
+  function renderGpu() {
+    const box = $('#offlineGpu');
+    const status = $('#offlineGpuStatus');
+    if (box) { box.checked = gpuEnabled(); box.disabled = !!loadingModel; }
+    if (status) {
+      const bits = [gpuEnabled()
+        ? 'GPU automatica attiva: il prossimo avvio prova la GPU (Vulkan). Se fallisce, Mia torna da sola alla CPU e spegne questo interruttore.'
+        : 'CPU attiva (sicura): accendi per provare la GPU automatica al prossimo avvio del modello.'];
+      if (lastLoad) bits.push('Ultimo caricamento: ' + fmtSecs(lastLoad.seconds) + ' (' + modeLabel(lastLoad.mode) + ').');
+      if (lastAnswer) bits.push('Ultima risposta: ' + fmtSecs(lastAnswer.seconds) + (lastAnswer.tokensPerSecond ? ', circa ' + Math.round(lastAnswer.tokensPerSecond) + ' token/s' : '') + ' (' + modeLabel(lastAnswer.mode) + ').');
+      status.textContent = bits.join(' ');
+    }
+  }
   function render() {
     renderSummary();
+    renderGpu();
     const box = $('#offlineCatalog');
     if (!box) return;
     const pl = plugin();
@@ -900,16 +940,19 @@
       render();
     }
   }
-  async function startModel(m) {
+  async function startModel(m, opts) {
     const pl = plugin();
     if (!pl || !pl.startModel || loadingModel) return;
-    if (loadedModelId === m.id) { // già avviato: niente ricaricamento inutile
-      if (api) { api.selectModel('offline', m.id); api.toast(m.name + ' è già avviato in memoria'); }
+    const wantGpu = opts && typeof opts.gpu === 'boolean' ? opts.gpu : gpuEnabled();
+    const mode = wantGpu ? 'gpu' : 'cpu';
+    if (loadedModelId === m.id && (loadedMode || 'cpu') === mode && !(opts && opts.forceReload)) {
+      if (api) { api.selectModel('offline', m.id); api.toast(m.name + ' è già avviato in memoria (' + modeLabel(mode) + ')'); }
       render();
       return;
     }
-    loadingModel = { id: m.id, startedAt: Date.now() };
-    delete lastError[m.id];
+    const startedAt = Date.now();
+    loadingModel = { id: m.id, startedAt, mode };
+    if (!(opts && opts.keepError)) delete lastError[m.id];
     render();
     if (loadingTick) clearInterval(loadingTick);
     loadingTick = setInterval(() => {
@@ -917,14 +960,28 @@
       if (el && loadingModel) el.textContent = Math.max(0, Math.round((Date.now() - loadingModel.startedAt) / 1000)) + ' s';
     }, 500);
     try {
-      await pl.startModel({ id: m.id, context: m.context });
+      if (loadedModelId === m.id && pl.stopModel) { await pl.stopModel({ id: m.id }); loadedModelId = null; loadedMode = null; }
+      await pl.startModel({ id: m.id, context: m.context, gpu: wantGpu, nGpuLayers: wantGpu ? -1 : 0, mode });
       loadedModelId = m.id;
+      loadedMode = mode;
+      lastLoad = { id: m.id, mode, seconds: (Date.now() - startedAt) / 1000 };
       if (api) {
         api.selectModel('offline', m.id);
-        api.toast(m.name + ' avviato: pronto in memoria per chat e Robottino');
+        api.toast(m.name + ' avviato (' + modeLabel(mode) + ') in ' + fmtSecs(lastLoad.seconds) + ': pronto per chat e Robottino');
       }
     } catch (e) {
       loadedModelId = pl.loadedId ? pl.loadedId() : null;
+      loadedMode = pl.loadedMode ? pl.loadedMode() : null;
+      if (wantGpu) {
+        // Fallback una volta sola: GPU spenta per non riprovare in loop.
+        setGpuEnabled(false);
+        loadingModel = null;
+        if (loadingTick) { clearInterval(loadingTick); loadingTick = null; }
+        if (api) api.toast('GPU non riuscita, uso CPU');
+        lastError[m.id] = 'GPU non riuscita, uso CPU. Interruttore GPU spento: puoi riaccenderlo nel gestore modelli per riprovare.';
+        render();
+        return startModel(m, { gpu: false, keepError: true });
+      }
       const msg = String((e && e.message) || e || '');
       lastError[m.id] = /memory|ram|oom|alloc/i.test(msg)
         ? 'Memoria insufficiente per avviare ' + m.name + ': chiudi altre app oppure prova un modello più piccolo. (Dettaglio tecnico: ' + msg.slice(0, 140) + ')'
@@ -932,7 +989,7 @@
           ? m.name + ' non è supportato dal motore offline di questa build: prova Gemma o un altro modello. (Dettaglio tecnico: ' + msg.slice(0, 140) + ')'
           : 'Non riesco ad avviare ' + m.name + ': riprova, oppure elimina e riscarica il modello. (Dettaglio tecnico: ' + msg.slice(0, 140) + ')';
     } finally {
-      loadingModel = null;
+      if (loadingModel && loadingModel.id === m.id) loadingModel = null;
       if (loadingTick) { clearInterval(loadingTick); loadingTick = null; }
       render();
     }
@@ -942,7 +999,7 @@
     if (!pl || !pl.stopModel || loadedModelId !== m.id) return;
     try {
       await pl.stopModel({ id: m.id });
-      loadedModelId = null;
+      loadedModelId = null; loadedMode = null;
       if (api) api.toast(m.name + ' fermato: memoria liberata. In chat resta scelto, si ricarica alla prima risposta o con Avvia modello.');
     } catch (e) {
       lastError[m.id] = 'Non riesco a fermare ' + m.name + ': resta in memoria, riprova. (Dettaglio tecnico: ' + String((e && e.message) || e || '').slice(0, 140) + ')';
@@ -1029,7 +1086,7 @@
       if (loadedModelId === m.id) {
         if (!pl || !pl.stopModel) throw new Error('ferma modello non disponibile');
         await pl.stopModel({ id: m.id });
-        loadedModelId = null;
+        loadedModelId = null; loadedMode = null;
       }
       if (pl && pl.deleteModel) await pl.deleteModel({ id: m.id });
     } catch (err) {
@@ -1183,14 +1240,15 @@
     const startedAt = Date.now();
     let firstToken = false;
     let tick = null;
-    const alreadyLoaded = loadedModelId === m.id || (pl.loadedId && pl.loadedId() === m.id);
+    let chatMode = gpuEnabled() ? 'gpu' : 'cpu';
+    const alreadyLoaded = (loadedModelId === m.id || (pl.loadedId && pl.loadedId() === m.id)) && (loadedMode || 'cpu') === chatMode;
     if (onText) {
       const show = () => {
         if (firstToken) return;
         const secs = Math.round((Date.now() - startedAt) / 1000);
         onText(alreadyLoaded
-          ? 'Genero la risposta con ' + m.name + ' già avviato in memoria… ' + secs + ' s (la risposta arriva intera)'
-          : 'Carico ' + m.name + ' nella memoria e genero la risposta… ' + secs + ' s (può richiedere un minuto, la risposta arriva intera)');
+          ? 'Genero la risposta con ' + m.name + ' già avviato in memoria (' + modeLabel(chatMode) + ')… ' + secs + ' s (la risposta arriva intera)'
+          : 'Carico ' + m.name + ' nella memoria (' + modeLabel(chatMode) + ') e genero la risposta… ' + secs + ' s (può richiedere un minuto, la risposta arriva intera)');
       };
       show();
       tick = setInterval(show, 500);
@@ -1206,26 +1264,45 @@
           if (onText) onText(shown);
         });
       }
-      const out = await Promise.race([
-        pl.chat({ id: m.id, context: m.context, system, messages: clean, temperature: Number(cfg.temperature) || 0.7 }),
+      const runOnce = (gpu) => Promise.race([
+        pl.chat({ id: m.id, context: m.context, system, messages: clean, temperature: Number(cfg.temperature) || 0.7, gpu, nGpuLayers: gpu ? -1 : 0, mode: gpu ? 'gpu' : 'cpu' }),
         new Promise((_, reject) => setTimeout(() => {
           if (!firstToken) { stop(); reject(new Error('timeout caricamento: ' + m.name + ' non ha iniziato a rispondere entro ' + Math.round(firstTokenMs / 1000) + ' secondi. Chiudi altre app e riprova, oppure usa un modello più piccolo.')); }
         }, firstTokenMs))
       ]);
+      let out;
+      try {
+        out = await runOnce(chatMode === 'gpu');
+      } catch (e) {
+        if (chatMode !== 'gpu' || full) throw e;
+        // GPU fallita prima di produrre testo: una sola riprova CPU,
+        // niente risposta duplicata, interruttore spento anti-loop.
+        setGpuEnabled(false);
+        chatMode = 'cpu';
+        if (api) api.toast('GPU non riuscita, uso CPU');
+        if (pl.stopModel) { try { await pl.stopModel({ id: m.id }); } catch (_) {} }
+        loadedModelId = null; loadedMode = null;
+        out = await runOnce(false);
+      }
       firstToken = true;
       loadedModelId = m.id; // resta avviato in memoria per la prossima risposta
+      loadedMode = chatMode;
+      const answerSeconds = Math.max(0.1, (Date.now() - startedAt) / 1000);
+      const tokens = Number(out && out.tokenCount) || 0;
+      lastAnswer = { id: m.id, mode: chatMode, seconds: answerSeconds, tokens, tokensPerSecond: tokens ? tokens / answerSeconds : 0 };
+      if (!alreadyLoaded) lastLoad = lastLoad && lastLoad.id === m.id ? lastLoad : { id: m.id, mode: chatMode, seconds: answerSeconds };
       if (loopSeen || (out && out.loop)) {
         const usable = cleanOutput((out && out.text) || full);
         if (!usable || /Sei Mia/.test(usable.slice(0, 40))) {
           throw offlineError('Il modello piccolo si è bloccato a ripetere la stessa frase. Riprova con una domanda breve, oppure usa un modello più grande dal gestore modelli.');
         }
         if (onText) onText(usable);
-        return { text: usable, toolCalls: [], usage: null, truncated: false };
+        return { text: usable, toolCalls: [], usage: null, truncated: false, mode: chatMode, seconds: lastAnswer.seconds, tokensPerSecond: lastAnswer.tokensPerSecond };
       }
       const text = cleanOutput((out && out.text) || full);
       if (!text) throw offlineError(m.name + ' non ha prodotto testo. Riprova con una domanda più breve o usa Gemma 3 1B.');
       if (onText) onText(text);
-      return { text, toolCalls: [], usage: null, truncated: false };
+      return { text, toolCalls: [], usage: null, truncated: false, mode: chatMode, seconds: lastAnswer.seconds, tokensPerSecond: lastAnswer.tokensPerSecond };
     } catch (e) {
       const msg = String((e && e.message) || e || '');
       if (/memory|ram|oom|alloc/i.test(msg)) throw offlineError('Memoria insufficiente per ' + m.name + ' su questo telefono. Chiudi altre app, oppure usa Gemma 3 1B, un modello più piccolo o un modello cloud. (Dettaglio: ' + msg.slice(0, 120) + ')');
@@ -1270,6 +1347,22 @@
           render();
         });
       }
+    });
+    const gpuBox = $('#offlineGpu');
+    if (gpuBox) gpuBox.addEventListener('change', async () => {
+      const want = gpuBox.checked;
+      const loaded = loadedModelId ? byId(loadedModelId) : null;
+      if (loaded && (loadedMode || 'cpu') !== (want ? 'gpu' : 'cpu')) {
+        const ok = global.confirm('Cambiare a ' + (want ? 'GPU automatica' : 'CPU') + ' richiede di fermare e riavviare ' + loaded.name + ' ora. Continuare?');
+        if (!ok) { gpuBox.checked = gpuEnabled(); return; }
+        setGpuEnabled(want);
+        render();
+        await startModel(loaded, { gpu: want, forceReload: true });
+        return;
+      }
+      setGpuEnabled(want);
+      render();
+      if (api) api.toast(want ? 'GPU automatica attiva dal prossimo avvio modello' : 'CPU attiva dal prossimo avvio modello');
     });
     const openBtn = $('#openOfflineManager');
     if (openBtn) openBtn.addEventListener('click', openManager);
@@ -1353,5 +1446,5 @@
     refresh().then(render);
     render();
   }
-  global.MiaOffline = { MODELS, REMOVED_MODELS, allModels, visibleModels, hiddenModels, isHidden, validateCustom, validateImport, exportModel, importInto, deleteModel, openManager, closeManager, init, render, refresh, isReady, chat, stop, plugin, startModel, stopModel, loadedModelId: () => loadedModelId, _test: { buildPrompt, cleanOutput, detectLoop, samplerFor, stopSequencesFor } };
+  global.MiaOffline = { MODELS, REMOVED_MODELS, allModels, visibleModels, hiddenModels, isHidden, validateCustom, validateImport, exportModel, importInto, deleteModel, openManager, closeManager, init, render, refresh, isReady, chat, stop, plugin, startModel, stopModel, loadedModelId: () => loadedModelId, loadedMode: () => loadedMode, gpuEnabled, setGpuEnabled, lastLoad: () => lastLoad, lastAnswer: () => lastAnswer, _test: { buildPrompt, cleanOutput, detectLoop, samplerFor, stopSequencesFor } };
 })(window);

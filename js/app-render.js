@@ -36,17 +36,22 @@
     toast('Copiato');
   }
 
+  const THEME_BG = { dark: '#000000', light: '#ffffff', oceano: '#04141f', fuoco: '#1c0d08', aurora: '#0d1026', cyber: '#070812' };
   function applyTheme() {
-    document.documentElement.dataset.theme = settings.theme;
-    const dark =
-      settings.theme === 'dark' ||
-      (settings.theme === 'auto' && !window.matchMedia('(prefers-color-scheme: light)').matches);
-    $('#themeColor').setAttribute('content', dark ? '#000000' : '#ffffff');
+    const theme = THEME_BG[settings.theme] || settings.theme === 'auto' ? settings.theme : 'auto';
+    document.documentElement.dataset.theme = theme;
+    const light = theme === 'light' || (theme === 'auto' && window.matchMedia('(prefers-color-scheme: light)').matches);
+    const bg = THEME_BG[theme] || (light ? '#ffffff' : '#000000');
+    $('#themeColor').setAttribute('content', bg);
+    document.querySelectorAll('[data-theme-choice]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themeChoice === theme)));
+    const sel = $('#theme'); if (sel && sel.value !== theme) sel.value = theme;
+    const toggle = $('#themeToggle');
+    if (toggle) toggle.textContent = light ? 'Passa al tema Nero Mia' : 'Passa al tema chiaro';
     const sb = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.StatusBar;
     if (sb && window.Capacitor.isNativePlatform()) {
       try {
-        sb.setStyle({ style: dark ? 'DARK' : 'LIGHT' });
-        sb.setBackgroundColor({ color: dark ? '#000000' : '#ffffff' });
+        sb.setStyle({ style: light ? 'LIGHT' : 'DARK' });
+        sb.setBackgroundColor({ color: bg });
       } catch (_) {}
     }
   }

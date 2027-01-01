@@ -38,7 +38,7 @@
     const prof = profile();
     set('model', (preset.short || preset.label) + ' · ' + (prof.model || 'nessun modello') + (!preset.needsKey || prof.apiKey ? '' : ' · manca la chiave'));
     const memLines = String(settings.memory || '').split('\n').filter((l) => l.trim()).length + (global.MiaPersonal ? global.MiaPersonal.personalMemoryCount(settings) : 0);
-    set('istr', 'Memoria: ' + (memLines ? memLines + (memLines === 1 ? ' riga' : ' righe') : 'vuota') + ' · tema ' + ({ auto: 'automatico', dark: 'scuro', light: 'chiaro' }[settings.theme] || settings.theme));
+    set('istr', 'Memoria: ' + (memLines ? memLines + (memLines === 1 ? ' riga' : ' righe') : 'vuota') + ' · tema ' + ({ auto: 'automatico', dark: 'Nero Mia', light: 'chiaro', oceano: 'Oceano', fuoco: 'Fuoco', aurora: 'Aurora', cyber: 'Cyber' }[settings.theme] || settings.theme));
     set('fall', (settings.autoFallback !== false ? settings.fallbacks.length + ' modelli di ripiego' : 'ripiego spento') + ' · ripresa automatica ' + (settings.autoResume !== false ? 'sì' : 'no'));
     set('gh', settings.githubRepo ? 'predefinito: ' + settings.githubRepo : settings.githubToken ? 'token inserito, nessun repository predefinito' : 'nessun token');
     set('agent', settings.agentEnabled ? 'attiva · ' + (settings.githubUseBranch !== false ? 'branch di lavoro ' + workBranch() : 'scrive sul principale') + (settings.roleMode ? ' · lavoro a ruoli' : '') : 'spenta');

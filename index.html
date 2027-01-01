@@ -89,6 +89,14 @@
   </nav>
   <ul class="conv-list" id="convList"></ul>
   <div class="drawer-foot">
+    <div class="theme-picker" role="group" aria-label="Tema colori">
+      <button type="button" data-theme-choice="dark" aria-pressed="false"><i class="theme-dot dot-dark"></i>Nero</button>
+      <button type="button" data-theme-choice="light" aria-pressed="false"><i class="theme-dot dot-light"></i>Chiaro</button>
+      <button type="button" data-theme-choice="oceano" aria-pressed="false"><i class="theme-dot dot-oceano"></i>Oceano</button>
+      <button type="button" data-theme-choice="fuoco" aria-pressed="false"><i class="theme-dot dot-fuoco"></i>Fuoco</button>
+      <button type="button" data-theme-choice="aurora" aria-pressed="false"><i class="theme-dot dot-aurora"></i>Aurora</button>
+      <button type="button" data-theme-choice="cyber" aria-pressed="false"><i class="theme-dot dot-cyber"></i>Cyber</button>
+    </div>
     <button type="button" class="btn ghost full" id="themeToggle">Passa al tema chiaro</button>
     <button type="button" class="btn ghost full" data-open-settings>Impostazioni</button>
   </div>
@@ -206,11 +214,23 @@
         <span>Tema</span>
         <select id="theme">
           <option value="auto">Automatico</option>
-          <option value="dark">Scuro</option>
+          <option value="dark">Nero Mia</option>
           <option value="light">Chiaro</option>
+          <option value="oceano">Oceano</option>
+          <option value="fuoco">Fuoco</option>
+          <option value="aurora">Aurora</option>
+          <option value="cyber">Cyber</option>
         </select>
       </label>
-
+      <div class="theme-picker theme-picker-settings" role="group" aria-label="Anteprima temi colori">
+        <button type="button" data-theme-choice="dark" aria-pressed="false"><i class="theme-dot dot-dark"></i>Nero</button>
+        <button type="button" data-theme-choice="light" aria-pressed="false"><i class="theme-dot dot-light"></i>Chiaro</button>
+        <button type="button" data-theme-choice="oceano" aria-pressed="false"><i class="theme-dot dot-oceano"></i>Oceano</button>
+        <button type="button" data-theme-choice="fuoco" aria-pressed="false"><i class="theme-dot dot-fuoco"></i>Fuoco</button>
+        <button type="button" data-theme-choice="aurora" aria-pressed="false"><i class="theme-dot dot-aurora"></i>Aurora</button>
+        <button type="button" data-theme-choice="cyber" aria-pressed="false"><i class="theme-dot dot-cyber"></i>Cyber</button>
+      </div>
+      <small class="hint">Il tema scelto resta salvato e vale per chat, menu, impostazioni e gestore modelli. Robottino non cambia.</small>
 
 </div>
 </details>
@@ -534,6 +554,18 @@
       <button type="button" class="icon-btn" id="closeOfflineManager" aria-label="Chiudi gestore modelli">✕</button>
     </div>
     <div class="sheet-body offline-manager-body">
+      <section class="offline-gpu" aria-labelledby="offlineGpuTitle">
+        <div>
+          <strong id="offlineGpuTitle">Accelerazione GPU</strong>
+          <p>Prova la GPU del telefono (Vulkan): può rispondere più veloce, ma consumare più batteria e scaldare di più. Spenta = CPU sicura. GPU da verificare sul tuo Redmi: se fallisce, Mia torna da sola alla CPU.</p>
+          <p class="offline-gpu-status" id="offlineGpuStatus" role="status"></p>
+        </div>
+        <label class="offline-gpu-switch">
+          <input type="checkbox" id="offlineGpu">
+          <span aria-hidden="true"></span>
+          <b>GPU</b>
+        </label>
+      </section>
       <div id="offlineCatalog"></div>
       <section class="offline-custom" aria-labelledby="offlineCustomTitle">
         <button type="button" class="btn ghost full offline-custom-open" id="toggleCustomModel" aria-expanded="false">＋ Aggiungi modello personalizzato</button>

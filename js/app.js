@@ -610,11 +610,17 @@
       if (e.target.closest('[data-open-settings]')) openSettings();
     });
     $('#toolsBtn').addEventListener('click', openTools);
-    $('#themeToggle').addEventListener('click', () => {
-      settings.theme = document.documentElement.dataset.theme === 'light' || (settings.theme === 'auto' && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'dark' : 'light';
+    const THEME_NAMES = { dark: 'Nero Mia', light: 'Chiaro', oceano: 'Oceano', fuoco: 'Fuoco', aurora: 'Aurora', cyber: 'Cyber' };
+    document.querySelectorAll('[data-theme-choice]').forEach((b) => b.addEventListener('click', () => {
+      settings.theme = b.dataset.themeChoice;
       save(LS_SETTINGS, settings); applyTheme();
-      $('#themeToggle').textContent = settings.theme === 'light' ? 'Passa al tema scuro' : 'Passa al tema chiaro';
-      toast(settings.theme === 'light' ? 'Tema chiaro attivo' : 'Tema scuro attivo');
+      toast('Tema ' + (THEME_NAMES[settings.theme] || settings.theme) + ' attivo');
+    }));
+    $('#themeToggle').addEventListener('click', () => {
+      const light = document.documentElement.dataset.theme === 'light' || (settings.theme === 'auto' && window.matchMedia('(prefers-color-scheme: light)').matches);
+      settings.theme = light ? 'dark' : 'light';
+      save(LS_SETTINGS, settings); applyTheme();
+      toast(settings.theme === 'light' ? 'Tema chiaro attivo' : 'Tema Nero Mia attivo');
     });
     $('#drawerTools').addEventListener('click', openTools);
     $('#closeTools').addEventListener('click', () => ($('#toolsSheet').hidden = true));

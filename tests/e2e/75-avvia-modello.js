@@ -75,7 +75,7 @@ const web = http.createServer((q,r)=>{ let p=q.url.split('?')[0]; if(p==='/')p='
     await window.MiaOffline.chat({model:'gemma3-1b-it-q4_k_m',systemPrompt:'',temperature:0.7},[{role:'user',content:'Ciao'}],t=>shown.push(t));
     return shown;
   });
-  console.log('chat non avviato carica =', phases2.some(t=>/^Carico Gemma 3 1B nella memoria e genero/.test(t)));
+  console.log('chat non avviato carica =', phases2.some(t=>/^Carico Gemma 3 1B nella memoria \(CPU\) e genero/.test(t)));
 
   // Cambio modello: avviare Qwen scarica Gemma dalla memoria.
   await page.evaluate(()=>{ window.MiaOffline.render(); document.querySelector('[data-offline-model="qwen3-0.6b-q4_k_m"]').scrollIntoView(); });

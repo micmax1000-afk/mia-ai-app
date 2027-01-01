@@ -706,6 +706,19 @@ module.exports = {
     /overflow = false/,
     /^ERRORS \[\]/m
   ],
+  '79-gpu-temi.js': [
+    /gpu default spenta cpu = true/,
+    /avvio cpu = true/,
+    /avvio gpu badge misura = true/,
+    /chat gpu misura = true \| scheda = true/,
+    /fallback chat cpu = true/,
+    /fallback avvio cpu = true/,
+    /tema oceano = true/,
+    /tema persistente = true/,
+    /tema aurora contrasto = true/,
+    /overflow = false/,
+    /^ERRORS \[\]/m
+  ],
   '78-nascondi-pulizia-modelli.js': [
     /catalogo senza lfm mini = true \| categorie = Consigliati:2,Leggeri:1,Più bravi:1,Personalizzati:1 \| gemma consigliato = true/,
     /selezione rimossa spostata = true/,
